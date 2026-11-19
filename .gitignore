@@ -11,7 +11,8 @@
 .vscode/
 
 # Claude Code 작업 문서 (이 PC 전용: 인계 todo, 프로젝트 메모, 스킬)
-.claude/
+.claude/*
+!.claude/settings.json
 /CLAUDE.md
 /CLAUDE.local.md
 /TODO.md
