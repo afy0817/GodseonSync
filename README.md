@@ -101,7 +101,7 @@ GodseonSync 를 실행하면 설정 창이 열립니다.
 |---|---|
 | **폴더** | 동기화 폴더 목록과 폴더마다 드라이브 경로·PC 별 경로·제외 규칙, 상태 |
 | **등록 PC** | 같은 저장소를 쓰는 PC 목록과 각 PC 의 마지막 동기화 (이름 바꾸기, 목록에서 빼기) |
-| **설정** | **일반**(언어, 자동 실행, 시작시 트레이에서 실행, 일시 정지, 동기화 주기) · **제외 규칙** · **모드**(구글 드라이브/SFTP, 다시 연결, 저장소 바꾸기) · **이 PC**(처음 설정 다시 하기, 연결 해제, 종료) · **로그**(전체 / 폴더별) |
+| **설정** | **일반**(앱 업데이트, 언어, 자동 실행, 시작시 트레이에서 실행, 일시 정지, 동기화 주기) · **제외 규칙** · **모드**(구글 드라이브/SFTP, 다시 연결, 저장소 바꾸기) · **이 PC**(처음 설정 다시 하기, 연결 해제, 종료) · **로그**(전체 / 폴더별) |
 
 - **로그**: **설정 › 로그**에서 **전체** 또는 폴더 이름을 고릅니다. 폴더 카드의 **로그** 버튼으로도 그 폴더 로그가 바로 열립니다.
   - **전체**: GodseonSync 시작·종료, 설정 변경, 그리고 폴더마다 동기화 결과 한 줄 (`[문서] ✓ 완료 (6초): 올림 2개, 받음 1개`).
@@ -117,6 +117,12 @@ GodseonSync 를 실행하면 설정 창이 열립니다.
   다시 시도하는 동안 같은 오류가 이어지면 OS 알림은 처음 한 번만 보냅니다 (알림 센터에는 횟수로 남습니다).
   맥에서 알림이 안 뜨면 **시스템 설정 › 알림 › GodseonSync** 에서 **알림 허용**을 켭니다.
 - **언어**: **설정 › 일반 › 언어**에서 **한국어 / English** 를 고릅니다. 처음에는 시스템 언어를 따릅니다.
+- **앱 업데이트**: **설정 › 일반 › 앱 업데이트**. GodseonSync 가 켜질 때 GitHub 릴리스에 새 버전이 있는지 한 번 묻습니다
+  (**켤 때 새 버전 확인**, 기본 켜짐 — **지금 확인**을 누르면 바로 묻습니다). 새 버전이 있으면 상단 버전과 왼쪽 메뉴 **설정** 옆의 점,
+  설정 창 오른쪽 아래 알림, 알림 센터·OS 알림, 트레이 메뉴의 **새 버전 … 받기…** 로 알려 줍니다.
+  - **받기**는 이 PC 에 맞는 파일(맥 dmg, 윈도우 설치 파일 — 포터블판은 zip, 리눅스 tar.gz)을 기본 브라우저로 엽니다. 설치는 직접 하고,
+    설정·동기화 폴더는 그대로 남습니다 (맥은 트레이 메뉴의 **GodseonSync 종료**로 끈 뒤 앱을 바꿉니다).
+  - **이 버전 건너뛰기**를 누르면 그 버전은 알리지 않고, 더 새 버전이 나오면 다시 알립니다. 오른쪽 아래 알림의 **닫기**는 이번 실행 동안만 숨깁니다.
 - 설정 창은 마지막으로 받아 둔 설정으로 바로 열리고, 최신 설정은 뒤에서 받습니다. 화면 제목 오른쪽에 '설정: 3분 전 받음' 처럼 보이고,
   **설정 동기화**를 누르면 바로 다시 받습니다. 저장소에 연결할 수 없을 때도 마지막으로 받은 설정을 보여 줍니다.
 
@@ -124,6 +130,7 @@ GodseonSync 를 실행하면 설정 창이 열립니다.
 
 | 메뉴 | 하는 일 |
 |---|---|
+| 새 버전 … 받기… | 새 버전이 있을 때만 보입니다. 이 PC 에 맞는 파일을 기본 브라우저로 받습니다 |
 | 설정 열기… | 설정 창을 엽니다 (윈도우는 아이콘을 눌러도 열림) |
 | 지금 동기화 | 모든 폴더를 바로 동기화합니다 |
 | 자동 동기화 일시 정지 | 주기 동기화를 멈춥니다 (지금 동기화는 됨) |
@@ -224,6 +231,8 @@ PC 마다 아래 폴더에 이 PC 의 설정, 동기화 기록, 로그, 로그�
 ## 개인정보
 
 GodseonSync 는 파일을 사용자의 PC 와 사용자 본인의 저장소(구글 드라이브·SFTP 서버) 사이에서만 옮기고, 개발자나 다른 서버로 보내지 않습니다.
+켤 때 GitHub(`api.github.com`)에 최신 릴리스 정보를 한 번 묻는 업데이트 확인이 있고 (**지금 확인**을 누를 때도), 이 요청에는 앱 버전·파일·사용 정보를 넣지 않습니다.
+설정 › 일반 › 앱 업데이트의 **켤 때 새 버전 확인**으로 끌 수 있습니다.
 자세한 내용은 [개인정보처리방침](PRIVACY.md) 에 있습니다.
 
 ## Code signing policy
@@ -234,7 +243,8 @@ Free code signing provided by [SignPath.io](https://about.signpath.io), certific
 - 서명하는 파일은 이 저장소의 소스로 GitHub Actions 가 빌드한 것뿐이고, 릴리스마다 승인자가 서명 요청을 직접 승인합니다.
 - Committers and reviewers: [afy0817](https://github.com/afy0817)
 - Approvers: [afy0817](https://github.com/afy0817)
-- 개인정보: GodseonSync 는 사용자가 연결한 저장소(구글 드라이브·SFTP 서버) 말고 다른 곳으로 정보를 보내지 않습니다 — [개인정보처리방침](PRIVACY.md).
+- 개인정보: GodseonSync 는 사용자가 연결한 저장소(구글 드라이브·SFTP 서버) 말고 다른 곳으로 파일·사용 정보를 보내지 않습니다.
+  켤 때 GitHub 에 새 버전이 있는지 한 번 묻는 요청만 따로 있고 (앱 버전·파일·사용 정보는 넣지 않음), 설정에서 끌 수 있습니다 — [개인정보처리방침](PRIVACY.md).
 
 ## 라이선스
 
@@ -256,10 +266,14 @@ GodseonSync keeps folders on multiple PCs in two-way sync through Google Drive o
 - **Safe first sync** — the first sync never deletes anything. If both sides already have different files, that folder pauses and asks
   which way to go (drive → this PC, this PC → drive, or merge); the side being overwritten is backed up as `<folder>_backup_<timestamp>` first.
 - Notification center (bell icon), system notifications, Korean and English UI (Settings › General › Language).
+- **Update check** — when it starts it asks GitHub once whether a new release is out (Settings › General › App updates, on by default, with Check now).
+  A new version shows a dot next to the version and Settings, a notice in the settings window, the notification center, a system notification
+  and **Download new version …** in the tray menu. Download opens this PC's file in your browser; you install it yourself. Skip this version hides it until a newer one.
 
 Download from [Releases](https://github.com/afy0817/GodseonSync/releases). On first launch, macOS may say the developer can't be verified:
 open **System Settings › Privacy & Security** and click **Open Anyway**. On Windows, click **More info › Run anyway**.
 Windows 11 **Smart App Control** may block the app because it isn't code-signed (syncing stops with a "Smart App Control … blocked GodseonSync" notice);
 it has no per-app exception, so the app only keeps working with Smart App Control turned off — decide that yourself, since on some Windows versions it can't be turned back on without reinstalling.
 Releases with a code signature (SignPath Foundation) are allowed by Smart App Control — see the [code signing policy](#code-signing-policy).
-Files move only between your PCs and your own storage — see the [privacy policy](PRIVACY.md).
+Files move only between your PCs and your own storage. Apart from that, the only request is the update check to GitHub (`api.github.com`) at start,
+which carries no app version, file or usage information and can be turned off — see the [privacy policy](PRIVACY.md).

@@ -164,6 +164,7 @@ const S = {
   settingsTab: loadPref('gs-settings-tab', 'general').replace(/^storage$/, 'mode'), // 설정 화면 안의 탭 (예전 이름 storage)
   drawerCollapsed: loadPref('gs-drawer', innerWidth < 760 ? 'collapsed' : 'expanded') === 'collapsed',
   nt: { open: false, items: [], unread: 0, filter: 'all', opened: new Set(), loaded: false, failed: false }, // 알림 센터 (loaded: 목록을 한 번이라도 받았는지)
+  update: null, // 앱 업데이트 확인 상태 (/api/overview·/api/status 의 update)
 };
 
 const SETTINGS_TABS = [['general', '일반'], ['exclude', '제외 규칙'], ['mode', '모드'], ['pc', '이 PC'], ['log', '로그']];
@@ -346,7 +347,8 @@ async function loadOverview() {
   }
   setLang(st.language);
   if (!S.setup.name) S.setup.name = st.client_name || S.overview.hostname;
-  $('#app-version').textContent = `v${S.overview.app_version}`;
+  S.update = S.overview.update;
+  renderVersion();
   document.title = `GodseonSync — ${st.client_name}`;
 }
 
@@ -446,6 +448,7 @@ async function pollStatus() {
     renderTopbar(e.offline ? t('연결 끊김') : t('오류'));
     return;
   }
+  applyUpdate(S.status.update);
   const running = !!S.status.running;
   if (S.status.unread !== S.nt.unread) {
     S.nt.unread = S.status.unread || 0;
@@ -517,6 +520,68 @@ function renderTopbar(override) {
     ${configured() ? `<button class="btn primary small" data-action="sync-all" ${S.status?.running ? 'disabled' : ''}>${t('지금 동기화')}</button>` : ''}
     <button class="icon-btn ${S.nt.open ? 'active' : ''}" data-action="toggle-notices" title="${esc(t('알림'))}" aria-label="${esc(t('알림'))}" aria-expanded="${S.nt.open}">
       ${ICONS.bell}${unread ? `<span class="badge">${unread > 99 ? '99+' : unread}</span>` : ''}</button>`;
+}
+
+// ---------------------------------------------------------------- 앱 업데이트
+
+// applyUpdate 는 새 업데이트 확인 상태를 받아, 바뀌었으면 점·떠 있는 알림·설정 칸만 다시 그린다 (입력 중인 화면은 그대로).
+function applyUpdate(u) {
+  if (!u || JSON.stringify(u) === JSON.stringify(S.update)) return;
+  S.update = u;
+  renderVersion();
+  renderDrawer();
+  renderUpdateNotice();
+  const card = $('#update-card');
+  if (card) card.outerHTML = updateCardHtml();
+}
+
+// 상단 버전, 새 버전이 있으면 옆에 점
+function renderVersion() {
+  const p = S.update?.pending;
+  $('#app-version').innerHTML = `v${esc(S.overview.app_version)}${p ? `<span class="update-dot" title="${esc(t('새 버전 {v} 이(가) 있습니다', { v: p.version }))}"></span>` : ''}`;
+}
+
+const updateHelp = () => t('받기는 이 PC 에 맞는 파일을 기본 브라우저로 엽니다. 설치해도 이 PC 의 설정·동기화 폴더는 그대로입니다 (맥은 트레이 메뉴의 GodseonSync 종료로 끈 뒤 앱을 바꿉니다).');
+
+// 설정 › 일반 › 앱 업데이트 칸 (글은 서버가 이 PC 언어로 만든다)
+function updateCardHtml() {
+  const u = S.update;
+  if (!u) return '<section class="section" id="update-card"></section>';
+  const l = u.line;
+  const r = l.release;
+  return `
+    <section class="section" id="update-card">
+      <div class="section-head"><div><h2>${t('앱 업데이트')}</h2></div></div>
+      <div class="card stack update-card ${esc(l.tone)}">
+        <div class="row wrap">
+          <div><b>${esc(l.title)}</b><div class="small update-detail">${l.tone === 'busy' ? '<span class="spinner"></span>' : ''}${esc(l.detail)}</div></div>
+          <span class="spacer"></span>
+          ${r ? `<button class="btn primary small" data-action="update-download">${t('받기')}</button>
+          <button class="btn small" data-action="update-notes">${t('릴리스 노트')}</button>` : ''}
+          <button class="btn small" data-action="update-check" ${u.dev || u.state === 'checking' ? 'disabled' : ''}>${t('지금 확인')}</button>
+        </div>
+        <label class="switch"><input type="checkbox" data-bg="update_check" ${u.auto ? 'checked' : ''}><span class="track"></span>
+          <span>${t('켤 때 새 버전 확인')}<br><span class="muted small">${t('GodseonSync 가 켜질 때 GitHub 에 최신 릴리스 정보를 한 번 묻습니다. 앱 버전·파일·사용 정보는 보내지 않습니다.')}</span></span></label>
+        ${r ? `<div class="row wrap"><button class="btn ghost small" data-action="${l.skipped ? 'update-unskip' : 'update-skip'}">${l.skipped ? t('건너뛰기 취소') : t('이 버전 건너뛰기')}</button>
+          <span class="muted small">${updateHelp()}</span></div>` : ''}
+      </div>
+    </section>`;
+}
+
+// 켤 때 확인으로 새 버전을 찾으면 오른쪽 아래에 떠 있는 알림 (닫으면 이번 실행 동안 숨김)
+function renderUpdateNotice() {
+  const root = $('#update-notice');
+  const p = S.update?.notice && S.update.pending;
+  root.hidden = !p;
+  root.innerHTML = p ? `
+    <div class="un-head"><b>${esc(t('새 버전 GodseonSync {v}', { v: p.version }))}</b>
+      <button class="btn ghost small" data-action="update-dismiss">${t('닫기')}</button></div>
+    <p class="muted small">${updateHelp()}</p>
+    <div class="row un-actions">
+      <button class="btn small" data-action="update-skip">${t('이 버전 건너뛰기')}</button>
+      <button class="btn small" data-action="update-notes">${t('릴리스 노트')}</button>
+      <button class="btn primary small" data-action="update-download">${t('받기')}</button>
+    </div>` : '';
 }
 
 // ---------------------------------------------------------------- 처음 설정 화면
@@ -786,7 +851,7 @@ function renderDrawer() {
   const items = [
     { key: 'folders', label: t('폴더'), count: cfg.folders.length, alert: folderAlert },
     { key: 'pcs', label: t('등록 PC'), count: clientList().length },
-    { key: 'settings', label: t('설정') },
+    { key: 'settings', label: t('설정'), update: !!S.update?.pending },
   ];
   const c = S.drawerCollapsed;
   nav.hidden = false;
@@ -800,6 +865,7 @@ function renderDrawer() {
         ${ICONS[it.key]}<span class="nav-label">${esc(it.label)}</span>
         ${it.count !== undefined ? `<span class="nav-count">${it.count}</span>` : ''}
         ${it.key === 'folders' ? `<span class="nav-alert tab-alert" ${it.alert ? '' : 'hidden'}></span>` : ''}
+        ${it.update ? `<span class="nav-alert nav-update" title="${esc(t('새 버전이 있습니다'))}"></span>` : ''}
       </button>`).join('')}`;
 }
 
@@ -836,6 +902,7 @@ function renderSettingsTab(cfg) {
   let body;
   if (tab === 'general') {
     body = `
+    ${updateCardHtml()}
     <section class="section">
       <div class="section-head"><div><h2>${t('언어')}${LANG === 'en' ? '' : ' / Language'}</h2></div></div>
       <div class="card"><div class="row"><span>${t('화면·알림 언어')}</span>
@@ -1072,6 +1139,7 @@ function render() {
   renderTopbar();
   renderDrawer();
   renderNoticePanel();
+  renderUpdateNotice();
   const main = $('#main');
   if (!S.overview) {
     main.innerHTML = t('<div class="loading">불러오는 중…</div>');
@@ -1280,6 +1348,7 @@ document.addEventListener('change', async (e) => {
     render();
     toast(k === 'autostart' ? (el.checked ? t('로그인할 때 자동으로 실행합니다.') : t('자동 실행을 껐습니다.'))
       : k === 'start_in_tray' ? (el.checked ? t('부팅 후에는 트레이에서만 실행합니다.') : t('부팅 후에도 설정 창을 엽니다.'))
+      : k === 'update_check' ? (el.checked ? t('켤 때 새 버전을 확인합니다.') : t('켤 때 새 버전을 확인하지 않습니다.'))
       : k === 'paused' ? (el.checked ? t('자동 동기화를 멈췄습니다.') : t('자동 동기화를 다시 시작합니다.'))
         : t('동기화 주기를 바꿨습니다.'));
   } catch (err) {
@@ -1506,6 +1575,27 @@ const actions = {
   },
   async 'notice-delete'(b) {
     await noticeCall('/api/notices/delete', { ids: [b.dataset.id] });
+  },
+  async 'update-check'(b) {
+    b.disabled = true;
+    applyUpdate(await api('/api/update/check', {}));
+  },
+  async 'update-skip'() {
+    applyUpdate(await api('/api/update/skip', { skip: true }));
+    toast(t('이 버전은 알리지 않습니다.'));
+  },
+  async 'update-unskip'() {
+    applyUpdate(await api('/api/update/skip', { skip: false }));
+  },
+  async 'update-download'() {
+    await api('/api/update/open', { what: 'download' });
+    toast(t('브라우저에서 새 버전 받기를 열었습니다.'));
+  },
+  async 'update-notes'() {
+    await api('/api/update/open', { what: 'notes' });
+  },
+  async 'update-dismiss'() {
+    applyUpdate(await api('/api/update/dismiss', {}));
   },
   async 'notices-read-all'() {
     await noticeCall('/api/notices/read', { all: true, read: true });

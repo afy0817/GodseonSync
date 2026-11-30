@@ -16,12 +16,14 @@ import (
 
 	"fyne.io/systray"
 
+	"github.com/afy0817/GodseonSync/internal/buildinfo"
 	"github.com/afy0817/GodseonSync/internal/engine"
 	"github.com/afy0817/GodseonSync/internal/i18n"
 	"github.com/afy0817/GodseonSync/internal/icon"
 	"github.com/afy0817/GodseonSync/internal/platform"
 	"github.com/afy0817/GodseonSync/internal/server"
 	"github.com/afy0817/GodseonSync/internal/store"
+	"github.com/afy0817/GodseonSync/internal/update"
 	"github.com/afy0817/GodseonSync/internal/window"
 )
 
@@ -120,8 +122,12 @@ func Run(opt Options) error {
 	platform.SetupNotifications(a.OpenUI, func(msg string) {
 		store.Log("OS 알림을 보내지 못했습니다 (시스템 설정 › 알림에서 GodseonSync 를 허용하세요): %s", msg)
 	})
+	a.srv.Update.OnChange = a.refreshTray
 	go func() { _ = a.srv.Serve(l) }()
 	go a.scheduler()
+	if store.LoadSettings().UpdateCheck && !update.DevBuild(buildinfo.Version) {
+		go a.checkUpdate()
+	}
 	if opt.OpenUI { // 로그인 자동 실행('시작시 트레이에서 실행')이면 처음 설정 전이라도 트레이에만 알린다
 		a.OpenUI()
 	}
@@ -321,10 +327,34 @@ func (a *Agent) runSync(opt engine.Options) bool {
 	return true
 }
 
+// ------------------------------------------------------------ 앱 업데이트
+
+// checkUpdate 는 켤 때 GitHub 에 새 버전을 묻고, 건너뛰지 않은 새 버전이면 알림 센터·OS 알림으로 알린다.
+func (a *Agent) checkUpdate() {
+	c := a.srv.Update.Run(true, 15*time.Second) // 로그인 직후는 연결이 막힐 수 있어 첫 동기화처럼 조금 뒤에
+	if c.State == "failed" {
+		store.Log("새 버전을 확인하지 못했습니다: %s", c.Detail)
+		return
+	}
+	cur := buildinfo.Version
+	r := update.Pending(c, cur, store.LoadSettings().SkippedUpdate)
+	if r == nil {
+		return
+	}
+	store.Log("새 버전 %s 이(가) 있습니다 (지금 %s)", r.Version, cur)
+	store.AddNotice("info", i18n.T("새 버전 GodseonSync %s", r.Version), i18n.T("지금 쓰는 버전 %s. 설정 › 일반 › 앱 업데이트에서 받거나 이 버전을 건너뛸 수 있습니다.", cur))
+	platform.Notify("GodseonSync", i18n.T("새 버전 GodseonSync %s 이(가) 나왔습니다. 설정 › 일반 › 앱 업데이트에서 받을 수 있습니다.", r.Version))
+}
+
+// pendingUpdate 는 트레이 메뉴에 보일 새 버전이다 (없으면 nil).
+func (a *Agent) pendingUpdate() *update.Release {
+	return update.Pending(a.srv.Update.Snapshot(), buildinfo.Version, store.LoadSettings().SkippedUpdate)
+}
+
 // ------------------------------------------------------------ 트레이
 
 type trayMenu struct {
-	status, open, sync, pause, quit *systray.MenuItem
+	status, update, open, sync, pause, quit *systray.MenuItem
 }
 
 var (
@@ -366,6 +396,8 @@ func (a *Agent) onTrayReady() {
 	m.status = systray.AddMenuItem("", "")
 	m.status.Disable()
 	systray.AddSeparator()
+	m.update = systray.AddMenuItem("", "") // 새 버전이 있을 때만 보인다
+	m.update.Hide()
 	m.open = systray.AddMenuItem("", "")
 	m.sync = systray.AddMenuItem("", "")
 	m.pause = systray.AddMenuItemCheckbox("", "", false)
@@ -383,6 +415,12 @@ func (a *Agent) onTrayReady() {
 			select {
 			case <-a.quit:
 				return
+			case <-m.update.ClickedCh:
+				if r := a.pendingUpdate(); r != nil {
+					if err := platform.OpenBrowser(update.DownloadHere(r, platform.Executable())); err != nil {
+						platform.Notify("GodseonSync", err.Error())
+					}
+				}
 			case <-m.open.ClickedCh:
 				a.OpenUI()
 			case <-m.sync.ClickedCh:
@@ -414,6 +452,13 @@ func (a *Agent) refreshTray() {
 	st := store.LoadStatus()
 	text, state := statusLine(s, st, running)
 	m.status.SetTitle(text)
+	if r := a.pendingUpdate(); r != nil {
+		m.update.SetTitle(i18n.T("새 버전 %s 받기…", r.Version))
+		m.update.SetTooltip(i18n.T("이 PC 에 맞는 새 버전 파일을 브라우저로 받습니다"))
+		m.update.Show()
+	} else {
+		m.update.Hide()
+	}
 	m.open.SetTitle(i18n.T("설정 열기…"))
 	m.open.SetTooltip(i18n.T("GodseonSync 설정 화면을 엽니다"))
 	m.sync.SetTitle(i18n.T("지금 동기화"))

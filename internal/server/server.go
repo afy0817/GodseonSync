@@ -29,6 +29,7 @@ import (
 	"github.com/afy0817/GodseonSync/internal/rclone"
 	"github.com/afy0817/GodseonSync/internal/storage"
 	"github.com/afy0817/GodseonSync/internal/store"
+	"github.com/afy0817/GodseonSync/internal/update"
 	"github.com/afy0817/GodseonSync/web"
 )
 
@@ -46,11 +47,12 @@ type Controller interface {
 
 // Server 는 설정 화면 서버다.
 type Server struct {
-	Token string
-	Port  int
-	ctrl  Controller
-	mu    sync.Mutex
-	job   *rclone.ConnectJob
+	Token  string
+	Port   int
+	Update *update.Checker // 새 버전 확인 결과 (에이전트가 켤 때 확인하고, 화면의 '지금 확인' 도 여기로)
+	ctrl   Controller
+	mu     sync.Mutex
+	job    *rclone.ConnectJob
 	// migrating 은 저장소를 옮기는 중인지다 (migrate.go). 그동안 드라이브 설정 받기·저장을 막는다.
 	migrating atomic.Bool
 	// picking 은 폴더 선택 창이 떠 있는 동안 잠긴다 (창은 하나만)
@@ -67,7 +69,7 @@ type Server struct {
 func New(ctrl Controller) *Server {
 	b := make([]byte, 24)
 	_, _ = rand.Read(b)
-	return &Server{Token: base64.RawURLEncoding.EncodeToString(b), ctrl: ctrl, winWaiters: map[chan string]bool{}}
+	return &Server{Token: base64.RawURLEncoding.EncodeToString(b), Update: update.NewChecker(), ctrl: ctrl, winWaiters: map[chan string]bool{}}
 }
 
 // WindowActive 는 전용 설정 창이 열려 있는지 알려 준다.
@@ -200,6 +202,11 @@ var routes = map[string]handler{
 	"POST /api/pick-folder":    (*Server).pickFolder,
 	"POST /api/quit":           (*Server).quit,
 	"POST /api/log/clear":      (*Server).clearLog,
+	"GET /api/update":          (*Server).updateState,
+	"POST /api/update/check":   (*Server).updateCheck,
+	"POST /api/update/skip":    (*Server).updateSkip,
+	"POST /api/update/open":    (*Server).updateOpen,
+	"POST /api/update/dismiss": (*Server).updateDismiss,
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -287,6 +294,7 @@ func (s *Server) overview(r *http.Request) (any, error) {
 		"autostart":     map[string]any{"enabled": platform.AutostartEnabled(), "problem": platform.AutostartProblem()},
 		"data_dir":      store.Home(),
 		"custom_client": buildinfo.GoogleClientID != "",
+		"update":        s.updateView(st),
 	}, nil
 }
 
@@ -328,7 +336,7 @@ func modeList() []map[string]string {
 
 func (s *Server) status(r *http.Request) (any, error) {
 	return map[string]any{"running": store.ReadLock(), "status": store.LoadStatus(), "connect": s.connectState(),
-		"unread": store.UnreadNotices()}, nil
+		"unread": store.UnreadNotices(), "update": s.updateView(store.LoadSettings())}, nil
 }
 
 // ------------------------------------------------------------ 알림 센터
@@ -1054,6 +1062,7 @@ func (s *Server) background(r *http.Request) (any, error) {
 	var body struct {
 		Autostart   *bool   `json:"autostart"`
 		StartInTray *bool   `json:"start_in_tray"`
+		UpdateCheck *bool   `json:"update_check"`
 		Interval    *int    `json:"interval_minutes"`
 		Paused      *bool   `json:"paused"`
 		Language    *string `json:"language"`
@@ -1073,6 +1082,9 @@ func (s *Server) background(r *http.Request) (any, error) {
 	}
 	if body.StartInTray != nil {
 		st.StartInTray = *body.StartInTray
+	}
+	if body.UpdateCheck != nil {
+		st.UpdateCheck = *body.UpdateCheck
 	}
 	if body.Language != nil {
 		if *body.Language != i18n.Korean && *body.Language != i18n.English {
@@ -1120,4 +1132,90 @@ func (s *Server) quit(r *http.Request) (any, error) {
 		s.ctrl.Quit()
 	}()
 	return map[string]bool{"ok": true}, nil
+}
+
+// ------------------------------------------------------------ 앱 업데이트
+
+// updateView 는 화면이 그리는 업데이트 확인 상태다: 설정 › 일반 › 앱 업데이트 칸의 글, 점(pending), 떠 있는 알림(notice).
+func (s *Server) updateView(st store.Settings) map[string]any {
+	c := s.Update.Snapshot()
+	cur := buildinfo.Version
+	pending := update.Pending(c, cur, st.SkippedUpdate)
+	return map[string]any{
+		"current": cur,
+		"dev":     update.DevBuild(cur),
+		"auto":    st.UpdateCheck,
+		"state":   c.State,
+		"line":    update.CardLine(c, cur, st.SkippedUpdate, st.UpdateCheck, time.Now()),
+		"pending": pending,
+		"notice":  pending != nil && pending.Version == s.Update.Notice(),
+	}
+}
+
+func (s *Server) updateState(r *http.Request) (any, error) {
+	return s.updateView(store.LoadSettings()), nil
+}
+
+// updateCheck 는 '지금 확인': GitHub 에 최신 릴리스를 묻고 끝날 때까지 기다린다.
+func (s *Server) updateCheck(r *http.Request) (any, error) {
+	if update.DevBuild(buildinfo.Version) {
+		return nil, fail(http.StatusBadRequest, "개발 빌드라 새 버전을 확인하지 않습니다.")
+	}
+	s.Update.Run(false, 0)
+	return s.updateView(store.LoadSettings()), nil
+}
+
+// updateSkip 은 마지막으로 확인한 새 버전을 건너뛴다 (skip=false 면 건너뛰기 취소).
+func (s *Server) updateSkip(r *http.Request) (any, error) {
+	var body struct {
+		Skip bool `json:"skip"`
+	}
+	if err := decode(r, &body); err != nil {
+		return nil, err
+	}
+	st := store.LoadSettings()
+	st.SkippedUpdate = ""
+	if body.Skip {
+		rel := s.Update.Snapshot().Release
+		if rel == nil {
+			return nil, fail(http.StatusBadRequest, "아직 확인한 새 버전이 없습니다.")
+		}
+		st.SkippedUpdate = rel.Version
+	}
+	if err := store.SaveSettings(st); err != nil {
+		return nil, err
+	}
+	s.ctrl.SettingsChanged()
+	return s.updateView(st), nil
+}
+
+// updateOpen 은 마지막으로 확인한 릴리스의 받을 파일(download)이나 릴리스 페이지(notes)를 기본 브라우저로 연다.
+// 주소는 화면이 아니라 GitHub 응답에서 (GitHub 주소만 남겨 둔 것).
+func (s *Server) updateOpen(r *http.Request) (any, error) {
+	var body struct {
+		What string `json:"what"`
+	}
+	if err := decode(r, &body); err != nil {
+		return nil, err
+	}
+	rel := s.Update.Snapshot().Release
+	if rel == nil {
+		return nil, fail(http.StatusBadRequest, "아직 확인한 새 버전이 없습니다.")
+	}
+	var u string
+	switch body.What {
+	case "download":
+		u = update.DownloadHere(rel, platform.Executable())
+	case "notes":
+		u = rel.Page
+	default:
+		return nil, fail(http.StatusBadRequest, "요청 형식이 올바르지 않습니다: %v", body.What)
+	}
+	return map[string]bool{"ok": true}, platform.OpenBrowser(u)
+}
+
+// updateDismiss 는 떠 있는 알림의 '닫기': 이번 실행 동안 숨긴다.
+func (s *Server) updateDismiss(r *http.Request) (any, error) {
+	s.Update.DismissNotice()
+	return s.updateView(store.LoadSettings()), nil
 }

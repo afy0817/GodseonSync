@@ -474,3 +474,21 @@ pre.log .sub { font-weight: 400; }
 .mode-card.active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
 .mode-card .mc-title { font-weight: 650; display: flex; align-items: center; gap: 8px; }
 .mode-card .mc-sub { color: var(--muted); font-size: 12.5px; }
+
+/* ---------- 앱 업데이트 ---------- */
+
+.update-dot { display: inline-block; width: 7px; height: 7px; margin-left: 5px; vertical-align: 1px; border-radius: 50%; background: var(--accent); }
+.nav-alert.nav-update { background: var(--accent); }
+.update-card.new { border-color: var(--accent); }
+.update-detail { color: var(--muted); margin-top: 2px; }
+.update-card.bad .update-detail { color: var(--err); }
+.update-notice {
+  position: fixed; right: 16px; bottom: 18px; z-index: 25; width: min(400px, calc(100vw - 32px));
+  padding: 12px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 14px 36px rgba(0, 0, 0, .2);
+}
+.update-notice[hidden] { display: none; }
+body:has(#savebar:not([hidden])) .update-notice { bottom: 84px; } /* 저장 막대를 가리지 않게 */
+.un-head { display: flex; align-items: center; gap: 8px; }
+.un-head b { flex: 1; }
+.update-notice p { margin: 6px 0 10px; }
+.un-actions { justify-content: flex-end; flex-wrap: wrap; }
