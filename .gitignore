@@ -15,5 +15,7 @@
 !.claude/settings.json
 /CLAUDE.md
 /CLAUDE.local.md
+.agents/
+/GEMINI.md
 /TODO.md
 /todo.md

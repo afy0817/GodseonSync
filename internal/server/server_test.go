@@ -527,3 +527,63 @@ func TestSeparateHomeNeverTouchesAutostart(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// 그룹 저장·충돌·검증: setting.json 에 그룹과 폴더 소속이 저장되고, 다른 PC 가 그룹만 바꿔도 충돌로 잡힌다.
+func TestSaveConfigWithGroups(t *testing.T) {
+	fakeDrive(t)
+	st := home(t, "fake")
+	s := newServer()
+	if code, out := call(t, s, "GET", "/api/config", nil); code != http.StatusOK {
+		t.Fatalf("초기 설정 받기 실패: %d %v", code, out)
+	}
+	d := engine.NewDrive(st)
+	base, err := d.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// 빈 그룹 이름은 422
+	code, out := call(t, s, "POST", "/api/config/save", map[string]any{
+		"groups":  []config.Group{{ID: "g-1", Name: "  "}},
+		"folders": []config.Folder{},
+		"exclude": base.Exclude,
+		"base":    base,
+	})
+	if code != http.StatusUnprocessableEntity {
+		t.Fatalf("빈 그룹 이름은 422 여야 함: %d %v", code, out)
+	}
+
+	// 그룹과 소속 폴더 저장
+	groups := []config.Group{{ID: "g-work", Name: "업무"}, {ID: "g-empty", Name: "빈 그룹"}}
+	folders := []config.Folder{
+		{Name: "문서", Group: "g-work", DrivePath: "GodseonSync/문서", Paths: map[string]string{"pc-a": filepath.Join(t.TempDir(), "doc")}},
+		{Name: "기타", DrivePath: "GodseonSync/etc", Paths: map[string]string{"pc-a": filepath.Join(t.TempDir(), "etc")}},
+	}
+	code, out = call(t, s, "POST", "/api/config/save", map[string]any{
+		"groups":  groups,
+		"folders": folders,
+		"exclude": base.Exclude,
+		"base":    base,
+	})
+	if code != http.StatusOK {
+		t.Fatalf("그룹 저장 실패: %d %v", code, out)
+	}
+	saved, err := d.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(saved.Groups) != 2 || saved.Groups[0].Name != "업무" || saved.Folders[0].Group != "g-work" || saved.Folders[1].Group != "" {
+		t.Fatalf("저장된 그룹·폴더가 기대와 다름: groups=%+v folders=%+v", saved.Groups, saved.Folders)
+	}
+
+	// 오래된 base(그룹 변경 전)로 다시 저장하면 409
+	code, out = call(t, s, "POST", "/api/config/save", map[string]any{
+		"groups":  []config.Group{},
+		"folders": folders,
+		"exclude": base.Exclude,
+		"base":    base,
+	})
+	if code != http.StatusConflict {
+		t.Fatalf("그룹이 바뀐 뒤 오래된 base 저장은 409 여야 함: %d %v", code, out)
+	}
+}

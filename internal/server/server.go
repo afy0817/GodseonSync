@@ -900,6 +900,7 @@ func (s *Server) saveConfig(r *http.Request) (any, error) {
 	}
 	var body struct {
 		Folders []config.Folder `json:"folders"`
+		Groups  []config.Group  `json:"groups"`
 		Exclude []string        `json:"exclude"`
 		Base    config.Config   `json:"base"`
 	}
@@ -916,12 +917,12 @@ func (s *Server) saveConfig(r *http.Request) (any, error) {
 		if !config.SameFolders(c, base) {
 			return &config.ConflictError{Current: c}
 		}
-		c.Folders, c.Exclude = body.Folders, body.Exclude
+		c.Folders, c.Groups, c.Exclude = body.Folders, body.Groups, body.Exclude
 		return nil
 	})
 	if errors.Is(err, config.ErrNoSetting) {
 		// 드라이브에 setting.json 이 없으면 지금 저장하려는 설정으로 새로 만든다
-		c := &config.Config{Exclude: body.Exclude, Folders: body.Folders, PCs: base.PCs}
+		c := &config.Config{Exclude: body.Exclude, Groups: body.Groups, Folders: body.Folders, PCs: base.PCs}
 		if c.FindPC(st.ClientID) == nil {
 			c.PCs = append(c.PCs, config.PC{ID: st.ClientID, Name: st.ClientName, OS: platform.OSKey, AddedAt: store.Now()})
 		}

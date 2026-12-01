@@ -492,3 +492,65 @@ body:has(#savebar:not([hidden])) .update-notice { bottom: 84px; } /* 저장 막�
 .un-head b { flex: 1; }
 .update-notice p { margin: 6px 0 10px; }
 .un-actions { justify-content: flex-end; flex-wrap: wrap; }
+
+/* ---------- 폴더 그룹 · 드래그 앤 드롭 ---------- */
+
+.card.folder { position: relative; }
+.drag-handle {
+  flex: none; width: 20px; height: 24px; display: grid; place-items: center;
+  color: var(--muted); opacity: .5; cursor: grab; border-radius: 5px;
+}
+.drag-handle:hover { opacity: 1; background: var(--surface-2); color: var(--text); }
+.drag-handle:active { cursor: grabbing; }
+.drag-handle svg { width: 15px; height: 15px; }
+
+.group-box {
+  position: relative;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 12px 12px;
+  background: color-mix(in srgb, var(--surface-2) 55%, transparent);
+}
+.group-box + .group-box { margin-top: 14px; }
+.group-box.collapsed { padding-bottom: 10px; }
+.group-box.collapsed .group-body { display: none; }
+.group-box:not(.collapsed) > .group-head .chev { transform: rotate(90deg); }
+
+.group-head {
+  display: flex; align-items: center; gap: 6px;
+  cursor: pointer; padding: 3px 6px; margin: -2px -4px; border-radius: 8px; user-select: none;
+}
+.group-head:hover { background: var(--surface-2); }
+.group-name {
+  font-weight: 650; font-size: 14px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.group-count {
+  font-size: 11.5px; font-weight: 600; padding: 0 7px; border-radius: 999px;
+  background: var(--surface); border: 1px solid var(--border); color: var(--muted); flex: none;
+}
+.group-stat:empty { display: none; }
+.group-actions { display: flex; align-items: center; gap: 2px; flex: none; }
+.group-body { margin-top: 10px; }
+.group-empty {
+  border: 1px dashed var(--border); border-radius: var(--radius);
+  padding: 16px; text-align: center; color: var(--muted); font-size: 13px;
+}
+.ungroup-drop {
+  display: none; margin-top: 14px;
+  border: 2px dashed var(--border); border-radius: 12px;
+  padding: 18px; text-align: center; color: var(--muted); font-size: 13px;
+}
+body.dragging-folder .ungroup-drop { display: block; }
+
+.dragging { opacity: .4; }
+.drop-before::after, .drop-after::after {
+  content: ""; position: absolute; left: 8px; right: 8px; height: 3px;
+  border-radius: 2px; background: var(--accent); pointer-events: none; z-index: 5;
+}
+.drop-before::after { top: -6px; }
+.drop-after::after { bottom: -6px; }
+.group-box.drop-into, .ungroup-drop.drop-into {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}

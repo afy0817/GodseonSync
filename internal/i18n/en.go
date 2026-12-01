@@ -65,6 +65,8 @@ var en = map[string]string{
 	"(이름 없음)": "(no name)",
 	"이름이 비어 있는 폴더가 있습니다.":                                           "A folder has no name.",
 	"폴더 이름 '%s' 이(가) 겹칩니다.":                                         "The folder name '%s' is used more than once.",
+	"이름이 비어 있는 그룹이 있습니다.":                                           "A group has no name.",
+	"그룹 이름 '%s' 이(가) 겹칩니다.":                                         "The group name '%s' is used more than once.",
 	"[%s] 구글 드라이브 경로를 입력하세요.":                                       "[%s] Enter a Google Drive path.",
 	"[%s] 드라이브 경로에 '..' 은 쓸 수 없습니다.":                                "[%s] '..' can't be used in a Drive path.",
 	"[%s] %s 폴더 자체는 동기화할 수 없습니다. %s/%s 처럼 그 안의 폴더를 쓰세요.":            "[%s] The %s folder itself can't be synced. Use a folder inside it, like %s/%s.",

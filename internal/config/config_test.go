@@ -96,3 +96,62 @@ func TestNewerSchemaRejected(t *testing.T) {
 		t.Fatalf("새 버전 설정은 거부해야 함: %v", err)
 	}
 }
+
+func TestGroupsNormalizeAndValidate(t *testing.T) {
+	c := &Config{
+		PCs: testPCs,
+		Groups: []Group{
+			{ID: " g-1 ", Name: " 업무 "},
+			{ID: "g-1", Name: "중복ID"},
+			{ID: "g-2", Name: "백업"},
+		},
+		Folders: []Folder{
+			{ID: "f-1", Name: "문서", Group: " g-1 ", DrivePath: "GodseonSync/문서", Paths: map[string]string{"pc-mac": "/a"}},
+			{ID: "f-2", Name: "사진", Group: "g-missing", DrivePath: "GodseonSync/사진", Paths: map[string]string{"pc-mac": "/b"}},
+		},
+	}
+	if err := c.Normalize(); err != nil {
+		t.Fatal(err)
+	}
+	if len(c.Groups) != 2 || c.Groups[0].ID != "g-1" || c.Groups[0].Name != "업무" {
+		t.Fatalf("그룹 정규화 실패: %+v", c.Groups)
+	}
+	if c.Folders[0].Group != "g-1" || c.Folders[1].Group != "" {
+		t.Fatalf("폴더 그룹 참조 정리 실패: %+v", c.Folders)
+	}
+	if errs := Validate(c); len(errs) != 0 {
+		t.Fatalf("문제가 없어야 함: %v", errs)
+	}
+
+	// 빈 이름·중복 이름 검사
+	bad := &Config{Groups: []Group{{ID: "g-1", Name: ""}, {ID: "g-2", Name: "Work"}, {ID: "g-3", Name: "work"}}}
+	_ = bad.Normalize()
+	errs := strings.Join(Validate(bad), "\n")
+	for _, want := range []string{"이름이 비어 있는 그룹", "그룹 이름 'work' 이(가) 겹칩니다"} {
+		if !strings.Contains(errs, want) {
+			t.Errorf("오류에 %q 가 있어야 함:\n%s", want, errs)
+		}
+	}
+
+	// SameFolders 는 그룹 변경·순서 변경·폴더의 그룹 이동을 감지해야 한다
+	a := Default()
+	a.Groups = []Group{{ID: "g-1", Name: "업무"}, {ID: "g-2", Name: "개인"}}
+	a.Folders = []Folder{{ID: "f-1", Name: "문서", Group: "g-1", DrivePath: "GodseonSync/문서"}}
+	_ = a.Normalize()
+	b := Default()
+	b.Groups = []Group{{ID: "g-1", Name: "업무"}, {ID: "g-2", Name: "개인"}}
+	b.Folders = []Folder{{ID: "f-1", Name: "문서", Group: "g-1", DrivePath: "GodseonSync/문서"}}
+	_ = b.Normalize()
+	if !SameFolders(a, b) {
+		t.Fatal("같은 그룹·폴더는 같다고 봐야 함")
+	}
+	b.Groups = []Group{{ID: "g-2", Name: "개인"}, {ID: "g-1", Name: "업무"}}
+	if SameFolders(a, b) {
+		t.Fatal("그룹 순서가 다르면 달라야 함")
+	}
+	b.Groups = []Group{{ID: "g-1", Name: "업무"}, {ID: "g-2", Name: "개인"}}
+	b.Folders[0].Group = "g-2"
+	if SameFolders(a, b) {
+		t.Fatal("폴더의 그룹이 다르면 달라야 함")
+	}
+}

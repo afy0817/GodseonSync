@@ -46,11 +46,18 @@ var DefaultExclude = []string{
 	"$RECYCLE.BIN/", "System Volume Information/",
 }
 
+// Group 은 설정 화면에서 폴더를 묶어 보기 위한 그룹이다 (동기화 동작과는 무관하다).
+type Group struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
 // Folder 는 동기화 폴더 하나다.
 type Folder struct {
 	ID        string            `json:"id"`
 	Name      string            `json:"name"`
-	DrivePath string            `json:"drive_path"` // 내 드라이브 기준 경로 (예: GodseonSync/문서)
+	Group     string            `json:"group,omitempty"` // 속한 그룹 ID (비어 있으면 그룹 없음)
+	DrivePath string            `json:"drive_path"`      // 내 드라이브 기준 경로 (예: GodseonSync/문서)
 	Exclude   []string          `json:"exclude"`
 	Paths     map[string]string `json:"paths"` // PC ID → 그 PC 의 로컬 경로
 }
@@ -75,6 +82,7 @@ type Config struct {
 	Epoch   string   `json:"epoch,omitempty"`
 	Exclude []string `json:"exclude"`
 	PCs     []PC     `json:"pcs"`
+	Groups  []Group  `json:"groups,omitempty"`
 	Folders []Folder `json:"folders"`
 }
 
@@ -173,12 +181,30 @@ func (c *Config) Normalize() error {
 		}
 	}
 	c.PCs = pcs
+	groups := []Group{}
+	seenGroup := map[string]bool{}
+	for _, g := range c.Groups {
+		g.ID = strings.TrimSpace(g.ID)
+		g.Name = strings.TrimSpace(g.Name)
+		if g.ID != "" {
+			if seenGroup[g.ID] {
+				continue
+			}
+			seenGroup[g.ID] = true
+		}
+		groups = append(groups, g)
+	}
+	c.Groups = groups
 	if c.Folders == nil {
 		c.Folders = []Folder{}
 	}
 	for i := range c.Folders {
 		f := &c.Folders[i]
 		f.Name = strings.TrimSpace(f.Name)
+		f.Group = strings.TrimSpace(f.Group)
+		if f.Group != "" && !seenGroup[f.Group] {
+			f.Group = ""
+		}
 		f.DrivePath = NormDrivePath(f.DrivePath)
 		f.Exclude = cleanList(f.Exclude)
 		paths := map[string]string{}
@@ -226,6 +252,15 @@ func SessionNameBytes(local, remote string) int { return len(local) + len(remote
 // Validate 는 저장을 막아야 하는 문제 목록을 돌려준다.
 func Validate(c *Config) []string {
 	var errs []string
+	groupNames := map[string]bool{}
+	for _, g := range c.Groups {
+		if g.Name == "" {
+			errs = append(errs, i18n.T("이름이 비어 있는 그룹이 있습니다."))
+		} else if groupNames[strings.ToLower(g.Name)] {
+			errs = append(errs, i18n.T("그룹 이름 '%s' 이(가) 겹칩니다.", g.Name))
+		}
+		groupNames[strings.ToLower(g.Name)] = true
+	}
 	root := strings.ToLower(RootFolder)
 	names := map[string]bool{}
 	type labeled struct{ label, path string }
@@ -539,6 +574,11 @@ func (d *Drive) save(c *Config, baseRevision int, by string, recheck bool) (*Con
 	if err := c.Normalize(); err != nil {
 		return nil, err
 	}
+	for i := range c.Groups {
+		if c.Groups[i].ID == "" {
+			c.Groups[i].ID = store.NewID("g")
+		}
+	}
 	for i := range c.Folders {
 		if c.Folders[i].ID == "" {
 			c.Folders[i].ID = store.NewID("f")
@@ -587,9 +627,9 @@ func (d *Drive) Update(by string, fn func(c *Config) error) (*Config, error) {
 	return nil, lastErr
 }
 
-// SameFolders 는 두 설정의 폴더 목록과 공통 제외 규칙이 같은지 본다 (PC 목록 등은 보지 않는다).
+// SameFolders 는 두 설정의 폴더·그룹 목록과 공통 제외 규칙이 같은지 본다 (PC 목록 등은 보지 않는다).
 func SameFolders(a, b *Config) bool {
-	return reflect.DeepEqual(a.Folders, b.Folders) && reflect.DeepEqual(a.Exclude, b.Exclude)
+	return reflect.DeepEqual(a.Folders, b.Folders) && reflect.DeepEqual(a.Groups, b.Groups) && reflect.DeepEqual(a.Exclude, b.Exclude)
 }
 
 // LoadStatuses 는 .status/*.json 을 모두 읽는다.

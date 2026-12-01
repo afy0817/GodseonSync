@@ -16,6 +16,7 @@ const ICONS = {
   collapse: svg('<path d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/>'),
   expand: svg('<path d="M13 17l5-5-5-5M6 17l5-5-5-5"/>'),
   x: svg('<path d="M18 6 6 18M6 6l12 12"/>'),
+  grip: svg('<circle cx="9" cy="6" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="6" r="1.2" fill="currentColor" stroke="none"/><circle cx="9" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="9" cy="18" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="18" r="1.2" fill="currentColor" stroke="none"/>'),
 };
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -160,6 +161,7 @@ const S = {
   logFolder: loadPref('gs-log-folder', ''), // 설정 › 로그에서 보는 로그: '' 면 전체 로그, 아니면 폴더 ID
   logFolders: [], // 폴더 로그가 있는 폴더 ID (/api/log — 설정에서 빠졌어도 로그가 남은 폴더)
   expanded: loadExpanded(), // 펼쳐 둔 폴더 ID (저장한 폴더는 기본으로 접힘)
+  collapsedGroups: loadCollapsedGroups(), // 접어 둔 그룹 ID (기본으로 펼침)
   tab: loadTab(), // 지금 화면(왼쪽 메뉴): folders / pcs / settings
   settingsTab: loadPref('gs-settings-tab', 'general').replace(/^storage$/, 'mode'), // 설정 화면 안의 탭 (예전 이름 storage)
   drawerCollapsed: loadPref('gs-drawer', innerWidth < 760 ? 'collapsed' : 'expanded') === 'collapsed',
@@ -331,6 +333,26 @@ function saveExpanded() {
   } catch (e) { /* 저장 못 해도 이번 화면에서는 그대로 쓴다 */ }
 }
 
+function loadCollapsedGroups() {
+  try {
+    return new Set(JSON.parse(localStorage.getItem('gs-collapsed-groups') || '[]'));
+  } catch (e) {
+    return new Set();
+  }
+}
+
+function saveCollapsedGroups() {
+  try {
+    localStorage.setItem('gs-collapsed-groups', JSON.stringify([...S.collapsedGroups]));
+  } catch (e) { /* 저장 못 해도 이번 화면에서는 그대로 쓴다 */ }
+}
+
+function newGroupId() {
+  const b = new Uint8Array(6);
+  crypto.getRandomValues(b);
+  return `g-${Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('')}`;
+}
+
 // 새로 추가해서 아직 저장하지 않은 폴더는 펼쳐서 보여 준다
 const isExpanded = (f) => (f.id ? S.expanded.has(f.id) : !f._collapsed);
 
@@ -363,9 +385,9 @@ function applyRemote(r, { keepDraft = false } = {}) {
   }
 }
 
-// 폴더 목록·공통 제외 규칙만 비교한다 (서버의 SameFolders 와 같은 기준)
+// 폴더·그룹 목록·공통 제외 규칙만 비교한다 (서버의 SameFolders 와 같은 기준)
 function sameFolders(a, b) {
-  return !!a && !!b && JSON.stringify([a.folders, a.exclude]) === JSON.stringify([b.folders, b.exclude]);
+  return !!a && !!b && JSON.stringify([a.folders, a.groups || [], a.exclude]) === JSON.stringify([b.folders, b.groups || [], b.exclude]);
 }
 
 // 고치는 사이 다른 PC 가 폴더 목록을 바꿨는지 (그대로 저장하면 서버가 충돌로 막는다)
@@ -730,8 +752,9 @@ function renderFolder(f, i, clients) {
   const tooMany = st.tooMany; // 언어와 상관없이 엔진이 남긴 표시로 본다
   const open = isExpanded(f);
   return `
-    <div class="card folder ${f.id ? '' : 'new'} ${open ? '' : 'collapsed'}" data-folder="${i}">
+    <div class="card folder ${f.id ? '' : 'new'} ${open ? '' : 'collapsed'}" draggable="true" data-folder="${i}">
       <div class="folder-head" data-action="toggle-folder" data-f="${i}" title="${open ? t('접기') : t('펼치기')}">
+        <span class="drag-handle" title="${esc(t('끌어서 그룹이나 순서 바꾸기'))}" aria-hidden="true">${ICONS.grip}</span>
         <button class="chev" type="button" data-action="toggle-folder" data-f="${i}" aria-expanded="${open}" aria-label="${open ? t('접기') : t('펼치기')}"></button>
         ${open
           ? `<input class="name-input" data-f="${i}" data-k="name" value="${esc(f.name)}" placeholder="${esc(t('폴더 이름'))}" aria-label="${esc(t('폴더 이름'))}">`
@@ -869,18 +892,97 @@ function renderDrawer() {
       </button>`).join('')}`;
 }
 
+function groupStateHtml(gid) {
+  const validIds = new Set((S.draft?.groups || []).map((g) => g.id));
+  const list = (S.draft?.folders || []).filter((f) => {
+    const fg = f.group && validIds.has(f.group) ? f.group : '';
+    return fg === gid;
+  });
+  let errs = 0;
+  let choices = 0;
+  let running = false;
+  for (const f of list) {
+    const st = folderState(f);
+    if (st.cls === 'err') errs++;
+    else if (st.choice) choices++;
+    else if (st.cls === 'run') running = true;
+  }
+  if (errs > 0) return `<span class="pill err">${t('오류 {n}개', { n: errs })}</span>`;
+  if (choices > 0) return `<span class="pill warn">${t('결정 필요')}</span>`;
+  if (running) return `<span class="pill run">${t('동기화 중')}</span>`;
+  return '';
+}
+
+function renderGroup(g, gi, items, clients) {
+  const collapsed = S.collapsedGroups.has(g.id);
+  return `
+    <div class="group-box ${collapsed ? 'collapsed' : ''}" draggable="true" data-group-idx="${gi}" data-group-id="${esc(g.id)}">
+      <div class="group-head" data-action="toggle-group" data-gid="${esc(g.id)}" title="${collapsed ? t('펼치기') : t('접기')}">
+        <span class="drag-handle" title="${esc(t('끌어서 순서 바꾸기'))}" aria-hidden="true">${ICONS.grip}</span>
+        <button class="chev" type="button" data-action="toggle-group" data-gid="${esc(g.id)}" aria-expanded="${!collapsed}" aria-label="${collapsed ? t('펼치기') : t('접기')}"></button>
+        <span class="group-name">${esc(g.name || t('(이름 없음)'))}</span>
+        <span class="group-count">${items.length}</span>
+        <span class="group-stat" data-gstat="${esc(g.id)}">${groupStateHtml(g.id)}</span>
+        <span class="spacer"></span>
+        <div class="group-actions">
+          <button class="btn ghost small" type="button" data-action="rename-group" data-gid="${esc(g.id)}">${t('이름 바꾸기')}</button>
+          <button class="btn ghost small danger" type="button" data-action="remove-group" data-gid="${esc(g.id)}">${t('삭제')}</button>
+        </div>
+      </div>
+      <div class="group-body">
+        ${items.length > 0
+          ? items.map(({ f, i }) => renderFolder(f, i, clients)).join('')
+          : `<div class="group-empty">${t('여기로 폴더를 끌어다 놓으세요')}</div>`}
+      </div>
+    </div>`;
+}
+
 function renderFoldersTab(cfg, clients) {
+  const groups = cfg.groups || [];
+  let content;
+  if (groups.length === 0) {
+    content = cfg.folders.length > 0
+      ? cfg.folders.map((f, i) => renderFolder(f, i, clients)).join('')
+      : `<div class="empty">${t('아직 동기화 폴더가 없습니다.')}<div style="margin-top:10px"><button class="btn primary" data-action="add-folder">+ ${t('첫 폴더 추가')}</button></div></div>`;
+  } else {
+    const byGroup = new Map(groups.map((g) => [g.id, []]));
+    const ungrouped = [];
+    cfg.folders.forEach((f, i) => {
+      if (f.group && byGroup.has(f.group)) byGroup.get(f.group).push({ f, i });
+      else ungrouped.push({ f, i });
+    });
+    const groupHtml = groups.map((g, gi) => renderGroup(g, gi, byGroup.get(g.id), clients)).join('');
+    let ungroupedHtml;
+    if (ungrouped.length > 0) {
+      const collapsed = S.collapsedGroups.has('__ungrouped__');
+      ungroupedHtml = `
+        <div class="group-box ungrouped ${collapsed ? 'collapsed' : ''}" data-group-id="">
+          <div class="group-head" data-action="toggle-group" data-gid="__ungrouped__" title="${collapsed ? t('펼치기') : t('접기')}">
+            <button class="chev" type="button" data-action="toggle-group" data-gid="__ungrouped__" aria-expanded="${!collapsed}" aria-label="${collapsed ? t('펼치기') : t('접기')}"></button>
+            <span class="group-name muted">${t('그룹 없음')}</span>
+            <span class="group-count">${ungrouped.length}</span>
+            <span class="group-stat" data-gstat="">${groupStateHtml('')}</span>
+          </div>
+          <div class="group-body">
+            ${ungrouped.map(({ f, i }) => renderFolder(f, i, clients)).join('')}
+          </div>
+        </div>`;
+    } else {
+      ungroupedHtml = `<div class="ungroup-drop" data-group-id="">${t('여기로 끌어다 놓으면 그룹에서 뺍니다')}</div>`;
+    }
+    content = groupHtml + ungroupedHtml;
+  }
   return `
     <section class="section">
       <div class="section-head">
         <p>${t('폴더마다 {name} 경로와 PC 별 경로를 정합니다. 바꾼 뒤 아래 <b>{store}에 저장</b>을 누르면 모든 PC 에 반영됩니다.', { name: storeName(), store: storeWord() })}</p>
         <div class="row">
-          ${cfg.folders.length ? `<button class="btn ghost small" data-action="toggle-all">${cfg.folders.some(isExpanded) ? t('모두 접기') : t('모두 펼치기')}</button>` : ''}
+          ${cfg.folders.length > 0 ? `<button class="btn ghost small" data-action="toggle-all">${cfg.folders.some(isExpanded) ? t('모두 접기') : t('모두 펼치기')}</button>` : ''}
+          <button class="btn ghost small" data-action="add-group">+ ${t('그룹 추가')}</button>
           <button class="btn" data-action="add-folder">+ ${t('폴더 추가')}</button>
         </div>
       </div>
-      ${cfg.folders.length ? cfg.folders.map((f, i) => renderFolder(f, i, clients)).join('') : `
-        <div class="empty">${t('아직 동기화 폴더가 없습니다.')}<div style="margin-top:10px"><button class="btn primary" data-action="add-folder">+ ${t('첫 폴더 추가')}</button></div></div>`}
+      ${content}
     </section>`;
 }
 
@@ -1105,7 +1207,9 @@ function closeNotices() {
 }
 
 // 패널 바깥을 누르거나 Esc 면 닫는다 (확인 창이 떠 있을 때는 그대로)
+let lastPointerDown = null;
 document.addEventListener('mousedown', (e) => {
+  lastPointerDown = e.target;
   if (S.nt.open && !e.target.closest('#notice-panel, [data-action="toggle-notices"], #modal-root')) closeNotices();
 });
 document.addEventListener('keydown', (e) => {
@@ -1211,6 +1315,10 @@ function updateFolderStatus() {
       pill.textContent = st.text;
     }
     if (info && info.innerHTML !== st.info) info.innerHTML = st.info;
+  });
+  $$('[data-gstat]').forEach((el) => {
+    const html = groupStateHtml(el.dataset.gstat || '');
+    if (el.innerHTML !== html) el.innerHTML = html;
   });
 }
 
@@ -1391,6 +1499,7 @@ const actions = {
   },
   'add-folder'() {
     S.tab = 'folders';
+    if (S.collapsedGroups.delete('__ungrouped__')) saveCollapsedGroups();
     const root = S.overview.settings.root;
     let n = 1;
     const names = new Set(S.draft.folders.map((f) => f.name));
@@ -1406,6 +1515,84 @@ const actions = {
       input.select();
       input.scrollIntoView({ block: 'center', behavior: 'smooth' });
     }
+  },
+  async 'add-group'() {
+    S.tab = 'folders';
+    const { action, form } = await modal({
+      title: t('그룹 추가'),
+      body: `<label class="field"><span>${t('그룹 이름')}</span><input name="name" placeholder="${esc(t('예) 업무, 백업'))}"></label>`,
+      actions: [{ label: t('취소'), value: null }, { label: t('추가'), kind: 'primary', value: 'ok' }],
+    });
+    if (action !== 'ok') return;
+    const name = (form.name || '').trim();
+    if (!name) {
+      toast(t('그룹 이름을 입력하세요.'), 'err');
+      return;
+    }
+    S.draft.groups = S.draft.groups || [];
+    if (S.draft.groups.some((g) => g.name.toLowerCase() === name.toLowerCase())) {
+      toast(t("그룹 이름 '{name}' 이(가) 겹칩니다.", { name }), 'err');
+      return;
+    }
+    S.draft.groups.push({ id: newGroupId(), name });
+    setDirty(true);
+    render();
+  },
+  async 'rename-group'(b) {
+    const groups = S.draft.groups || [];
+    const g = groups.find((x) => x.id === b.dataset.gid);
+    if (!g) return;
+    const { action, form } = await modal({
+      title: t('그룹 이름 바꾸기'),
+      body: `<label class="field"><span>${t('그룹 이름')}</span><input name="name" value="${esc(g.name)}"></label>`,
+      actions: [{ label: t('취소'), value: null }, { label: t('바꾸기'), kind: 'primary', value: 'ok' }],
+    });
+    if (action !== 'ok') return;
+    const name = (form.name || '').trim();
+    if (!name) {
+      toast(t('그룹 이름을 입력하세요.'), 'err');
+      return;
+    }
+    if (name === g.name) return;
+    if (groups.some((x) => x.id !== g.id && x.name.toLowerCase() === name.toLowerCase())) {
+      toast(t("그룹 이름 '{name}' 이(가) 겹칩니다.", { name }), 'err');
+      return;
+    }
+    g.name = name;
+    setDirty(true);
+    render();
+  },
+  async 'remove-group'(b) {
+    const groups = S.draft.groups || [];
+    const idx = groups.findIndex((x) => x.id === b.dataset.gid);
+    if (idx < 0) return;
+    const g = groups[idx];
+    const count = S.draft.folders.filter((f) => f.group === g.id).length;
+    if (count > 0) {
+      const ok = await confirmBox(
+        t('그룹 삭제'),
+        t("'{name}' 그룹을 지웁니다. 안의 폴더 {n}개는 지워지지 않고 '그룹 없음'으로 옮겨집니다. 저장해야 반영됩니다.", { name: esc(g.name), n: count }),
+        t('삭제'),
+        true,
+      );
+      if (!ok) return;
+    }
+    groups.splice(idx, 1);
+    for (const f of S.draft.folders) {
+      if (f.group === g.id) delete f.group;
+    }
+    S.collapsedGroups.delete(g.id);
+    saveCollapsedGroups();
+    setDirty(true);
+    render();
+  },
+  'toggle-group'(b) {
+    const gid = b.dataset.gid;
+    if (!gid) return;
+    if (S.collapsedGroups.has(gid)) S.collapsedGroups.delete(gid);
+    else S.collapsedGroups.add(gid);
+    saveCollapsedGroups();
+    render();
   },
   async 'remove-folder'(b) {
     const f = S.draft.folders[+b.dataset.f];
@@ -1785,7 +1972,8 @@ const actions = {
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-action]');
   if (!b || b.disabled) return;
-  if (b.dataset.action === 'toggle-folder' && e.target.closest('input, textarea, select') ) return;
+  if (b.dataset.action === 'toggle-folder' && e.target.closest('input, textarea, select, .drag-handle')) return;
+  if (b.dataset.action === 'toggle-group' && e.target.closest('.drag-handle')) return;
   e.preventDefault();
   const fn = actions[b.dataset.action];
   if (!fn) return;
@@ -1795,6 +1983,238 @@ document.addEventListener('click', async (e) => {
     noteError(err.message);
   }
 });
+
+// ---------------------------------------------------------------- 드래그 앤 드롭 (폴더 그룹 이동 · 순서 변경)
+
+let dragState = null; // { type: 'folder' | 'group', index: number, el: Element }
+let dragHoverEl = null;
+let dragHoverCls = '';
+
+function clearDragHover() {
+  if (dragHoverEl && dragHoverCls) dragHoverEl.classList.remove(dragHoverCls);
+  dragHoverEl = null;
+  dragHoverCls = '';
+}
+
+function setDragHover(el, cls) {
+  if (dragHoverEl === el && dragHoverCls === cls) return;
+  clearDragHover();
+  if (el && cls) {
+    el.classList.add(cls);
+    dragHoverEl = el;
+    dragHoverCls = cls;
+  }
+}
+
+function endDrag() {
+  clearDragHover();
+  if (dragState?.el) dragState.el.classList.remove('dragging');
+  dragState = null;
+  document.body.classList.remove('dragging-folder', 'dragging-group');
+}
+
+function groupOrderSnapshot(folders) {
+  const m = new Map();
+  for (const f of folders) {
+    const g = f.group || '';
+    if (!m.has(g)) m.set(g, []);
+    m.get(g).push(f);
+  }
+  return m;
+}
+
+function sameVisualOrder(before, after) {
+  if (before.size !== after.size) return false;
+  for (const [g, list] of before) {
+    const other = after.get(g);
+    if (!other || list.length !== other.length || list.some((x, i) => x !== other[i])) return false;
+  }
+  return true;
+}
+
+function moveFolderToCard(fromIdx, targetIdx, after) {
+  if (fromIdx === targetIdx) return;
+  const folders = S.draft.folders;
+  const moving = folders[fromIdx];
+  const target = folders[targetIdx];
+  if (!moving || !target) return;
+  const before = groupOrderSnapshot(folders);
+  const targetGroup = target.group || '';
+  folders.splice(fromIdx, 1);
+  const pos = folders.indexOf(target) + (after ? 1 : 0);
+  if (targetGroup) moving.group = targetGroup;
+  else delete moving.group;
+  folders.splice(pos, 0, moving);
+  if (!sameVisualOrder(before, groupOrderSnapshot(folders))) {
+    setDirty(true);
+    render();
+  }
+}
+
+function moveFolderToGroup(fromIdx, gid) {
+  const folders = S.draft.folders;
+  const moving = folders[fromIdx];
+  if (!moving) return;
+  const before = groupOrderSnapshot(folders);
+  folders.splice(fromIdx, 1);
+  if (gid) moving.group = gid;
+  else delete moving.group;
+  folders.push(moving);
+  if (!sameVisualOrder(before, groupOrderSnapshot(folders))) {
+    setDirty(true);
+    render();
+  }
+}
+
+function moveGroup(fromIdx, targetIdx, after) {
+  if (fromIdx === targetIdx) return;
+  const groups = S.draft.groups || [];
+  const moving = groups[fromIdx];
+  const target = groups[targetIdx];
+  if (!moving || !target) return;
+  const before = [...groups];
+  groups.splice(fromIdx, 1);
+  const pos = groups.indexOf(target) + (after ? 1 : 0);
+  groups.splice(pos, 0, moving);
+  if (groups.some((g, i) => g !== before[i])) {
+    setDirty(true);
+    render();
+  }
+}
+
+document.addEventListener('dragstart', (e) => {
+  if (!S.draft || S.tab !== 'folders') return;
+  if (lastPointerDown && lastPointerDown.closest('input, textarea, select, a, button:not(.drag-handle)')) {
+    e.preventDefault();
+    return;
+  }
+  const folderEl = e.target.closest('.card.folder[data-folder]');
+  if (folderEl) {
+    if (!folderEl.classList.contains('collapsed') && lastPointerDown && !lastPointerDown.closest('.folder-head')) {
+      e.preventDefault();
+      return;
+    }
+    e.stopPropagation();
+    const index = +folderEl.dataset.folder;
+    dragState = { type: 'folder', index, el: folderEl };
+    folderEl.classList.add('dragging');
+    document.body.classList.add('dragging-folder');
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', `folder:${index}`);
+    return;
+  }
+  const groupEl = e.target.closest('.group-box[data-group-idx]');
+  if (groupEl) {
+    if (lastPointerDown && !lastPointerDown.closest('.group-head')) {
+      e.preventDefault();
+      return;
+    }
+    const index = +groupEl.dataset.groupIdx;
+    dragState = { type: 'group', index, el: groupEl };
+    groupEl.classList.add('dragging');
+    document.body.classList.add('dragging-group');
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', `group:${index}`);
+  }
+});
+
+document.addEventListener('dragover', (e) => {
+  if (!dragState) return;
+  if (dragState.type === 'folder') {
+    const card = e.target.closest('.card.folder[data-folder]');
+    if (card) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      if (+card.dataset.folder === dragState.index) {
+        clearDragHover();
+        return;
+      }
+      const r = card.getBoundingClientRect();
+      setDragHover(card, e.clientY < r.top + r.height / 2 ? 'drop-before' : 'drop-after');
+      return;
+    }
+    const ungroup = e.target.closest('.ungroup-drop');
+    if (ungroup) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      setDragHover(ungroup, 'drop-into');
+      return;
+    }
+    const groupBox = e.target.closest('.group-box[data-group-id]');
+    if (groupBox) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      setDragHover(groupBox, 'drop-into');
+      return;
+    }
+    clearDragHover();
+    return;
+  }
+  if (dragState.type === 'group') {
+    const groupBox = e.target.closest('.group-box[data-group-idx]');
+    if (groupBox) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      if (+groupBox.dataset.groupIdx === dragState.index) {
+        clearDragHover();
+        return;
+      }
+      const r = groupBox.getBoundingClientRect();
+      setDragHover(groupBox, e.clientY < r.top + r.height / 2 ? 'drop-before' : 'drop-after');
+      return;
+    }
+    clearDragHover();
+  }
+});
+
+document.addEventListener('drop', (e) => {
+  if (!dragState) return;
+  const st = dragState;
+  if (st.type === 'folder') {
+    const card = e.target.closest('.card.folder[data-folder]');
+    if (card) {
+      e.preventDefault();
+      const targetIdx = +card.dataset.folder;
+      const r = card.getBoundingClientRect();
+      const after = e.clientY >= r.top + r.height / 2;
+      endDrag();
+      moveFolderToCard(st.index, targetIdx, after);
+      return;
+    }
+    const ungroup = e.target.closest('.ungroup-drop');
+    if (ungroup) {
+      e.preventDefault();
+      endDrag();
+      moveFolderToGroup(st.index, '');
+      return;
+    }
+    const groupBox = e.target.closest('.group-box[data-group-id]');
+    if (groupBox) {
+      e.preventDefault();
+      const gid = groupBox.dataset.groupId || '';
+      endDrag();
+      moveFolderToGroup(st.index, gid);
+      return;
+    }
+    endDrag();
+    return;
+  }
+  if (st.type === 'group') {
+    const groupBox = e.target.closest('.group-box[data-group-idx]');
+    if (groupBox) {
+      e.preventDefault();
+      const targetIdx = +groupBox.dataset.groupIdx;
+      const r = groupBox.getBoundingClientRect();
+      const after = e.clientY >= r.top + r.height / 2;
+      endDrag();
+      moveGroup(st.index, targetIdx, after);
+      return;
+    }
+    endDrag();
+  }
+});
+
+document.addEventListener('dragend', endDrag);
 
 async function startSync(body) {
   if (S.dirty) {
@@ -1806,15 +2226,27 @@ async function startSync(body) {
   setTimeout(pollStatus, 400);
 }
 
+function syncDigest(cfg) {
+  const folders = (cfg?.folders || []).map((f) => ({
+    id: f.id || '', name: f.name || '', drive_path: f.drive_path || '', exclude: f.exclude || [], paths: f.paths || {},
+  })).sort((a, b) => a.id.localeCompare(b.id) || a.name.localeCompare(b.name));
+  return JSON.stringify([cfg?.exclude || [], folders]);
+}
+
 function cleanDraft() {
   const c = clone(S.draft);
   c.exclude = (c.exclude || []).map((s) => s.trim()).filter(Boolean);
+  c.groups = (c.groups || []).map((g) => ({ id: (g.id || '').trim() || newGroupId(), name: (g.name || '').trim() }));
+  const validGroups = new Set(c.groups.map((g) => g.id));
   for (const f of c.folders) {
     delete f._autoDrive;
     delete f._collapsed;
     f.name = (f.name || '').trim();
     f.drive_path = (f.drive_path || '').trim();
     f.exclude = (f.exclude || []).map((s) => s.trim()).filter(Boolean);
+    const gid = (f.group || '').trim();
+    if (gid && validGroups.has(gid)) f.group = gid;
+    else delete f.group;
     for (const [k, v] of Object.entries(f.paths || {})) {
       if (!v || !v.trim()) delete f.paths[k];
       else f.paths[k] = v.trim();
@@ -1829,9 +2261,11 @@ async function saveDraft() {
   try {
     const c = cleanDraft();
     const openNew = S.draft.folders.map((f) => !f.id && !f._collapsed);
+    const prevBase = S.draftBase || S.remote.config;
+    const needSync = syncDigest(prevBase) !== syncDigest(c);
     // 기준은 편집을 시작한 시점의 설정이다. 그사이 받은 최신 설정(S.remote.config)을 보내면
     // 다른 PC 가 바꾼 폴더 목록을 충돌 없이 덮어써 버린다.
-    const r = await api('/api/config/save', { folders: c.folders, exclude: c.exclude, base: S.draftBase || S.remote.config });
+    const r = await api('/api/config/save', { folders: c.folders, groups: c.groups, exclude: c.exclude, base: prevBase });
     r.config.folders.forEach((f, i) => { if (openNew[i]) S.expanded.add(f.id); });
     saveExpanded();
     S.remote.config = r.config;
@@ -1843,10 +2277,12 @@ async function saveDraft() {
     setDirty(false);
     render();
     toast(t('{store}에 저장했습니다. 다른 PC 는 다음 동기화 때 바뀐 설정을 받습니다.', { store: storeWord() }));
-    try {
-      await api('/api/sync', {});
-      setTimeout(pollStatus, 400);
-    } catch (e) { /* 이미 동기화 중 */ }
+    if (needSync) {
+      try {
+        await api('/api/sync', {});
+        setTimeout(pollStatus, 400);
+      } catch (e) { /* 이미 동기화 중 */ }
+    }
   } catch (e) {
     if (e.status === 422 && e.data?.errors) {
       await modal({

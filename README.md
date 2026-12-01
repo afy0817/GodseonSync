@@ -68,8 +68,10 @@ GodseonSync 를 실행하면 설정 창이 열립니다.
 - **다른 PC 경로**: 다른 PC 의 경로도 여기서 넣을 수 있습니다. 다른 PC 는 거기에 GodseonSync 를 설치하고 같은 계정으로 연결하면 목록에 나타납니다.
 - **제외 규칙**: 동기화하지 않을 파일을 한 줄에 하나씩 적습니다. `node_modules/` (폴더), `*.tmp` (패턴).
   모든 폴더에 쓰는 공통 규칙은 **설정 › 제외 규칙**에 있습니다.
+- **그룹**: **그룹 추가**로 폴더를 묶어 볼 수 있습니다. 폴더와 그룹을 드래그 앤 드롭으로 옮겨 소속이나 순서를 바꿀 수 있고, 그룹을 접어 둘 수도 있습니다.
+  그룹은 화면에서 보기 좋게 묶기 위한 기능이며 동기화 동작에는 영향을 주지 않습니다. 그룹을 지워도 안의 폴더와 파일은 그대로 남습니다.
 
-**드라이브에 저장**을 누르면 설정이 저장소에 올라가고 바로 동기화합니다.
+**드라이브에 저장**을 누르면 설정이 저장소에 올라가고 바로 동기화합니다 (그룹이나 순서만 바꿨을 때는 설정만 저장합니다).
 두 PC 에서 동시에 설정을 고치면 나중에 저장하는 쪽에 "다른 PC 에서 설정이 바뀌었습니다" 가 뜨고, 최신 설정을 다시 불러온 뒤 저장하게 됩니다.
 
 > 설정은 설정 창에서 고치세요. 드라이브 웹에서 `setting.json` 을 직접 고치다 형식이 깨지면 동기화가 멈춥니다.
@@ -99,7 +101,7 @@ GodseonSync 를 실행하면 설정 창이 열립니다.
 
 | 메뉴 | 내용 |
 |---|---|
-| **폴더** | 동기화 폴더 목록과 폴더마다 드라이브 경로·PC 별 경로·제외 규칙, 상태 |
+| **폴더** | 동기화 폴더 목록(그룹 묶기 · 드래그 앤 드롭 순서/그룹 이동)과 폴더마다 드라이브 경로·PC 별 경로·제외 규칙, 상태 |
 | **등록 PC** | 같은 저장소를 쓰는 PC 목록과 각 PC 의 마지막 동기화 (이름 바꾸기, 목록에서 빼기) |
 | **설정** | **일반**(앱 업데이트, 언어, 자동 실행, 시작시 트레이에서 실행, 일시 정지, 동기화 주기) · **제외 규칙** · **모드**(구글 드라이브/SFTP, 다시 연결, 저장소 바꾸기) · **이 PC**(처음 설정 다시 하기, 연결 해제, 종료) · **로그**(전체 / 폴더별) |
 
@@ -260,7 +262,7 @@ GodseonSync keeps folders on multiple PCs in two-way sync through Google Drive o
 - **Nothing else to install** — download one program.
 - **Different paths per PC** — the same folder can live at `~/Documents/project` on a Mac and `D:\project` on a Windows PC.
   Each PC is registered on its own, even two Windows PCs.
-- **Set up once** — the folder list and per-PC paths are stored in the storage (`GodseonSync/setting.json`), so every PC picks up changes.
+- **Set up once** — the folder list, folder groups (display-only, drag-and-drop to group or reorder), and per-PC paths are stored in the storage (`GodseonSync/setting.json`), so every PC picks up changes.
 - **Runs in the background** from the menu bar / system tray. PCs don't need to be on at the same time.
   When it starts automatically after boot, it stays in the tray without opening the settings window (Settings › General › Start in tray, on by default).
 - **Safe first sync** — the first sync never deletes anything. If both sides already have different files, that folder pauses and asks
