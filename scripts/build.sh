@@ -11,6 +11,7 @@
 #   VERSION                     버전 (기본: git 태그, 없으면 0.0.0-dev)
 #   GS_GOOGLE_CLIENT_ID         구글 OAuth 클라이언트 ID (선택, README 참고)
 #   GS_GOOGLE_CLIENT_SECRET     구글 OAuth 클라이언트 보안 비밀 (선택)
+#   MACOS_SIGNING_IDENTITY      macOS 코드 서명 인증서 이름 (선택, APPLE_SIGNING_IDENTITY 도 지원, 기본: - ad-hoc)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -56,8 +57,11 @@ build_mac() {
   iconutil -c icns build/icons/AppIcon.iconset -o "$app/Contents/Resources/AppIcon.icns"
   licenses build/mac-arm64/GodseonSync "$app/Contents/Resources/THIRD_PARTY_LICENSES.txt"
   cp LICENSE "$app/Contents/Resources/LICENSE.txt"
-  # 개발자 인증서가 없어 임시(ad-hoc) 서명만 한다. 처음 열 때 README 의 '처음 실행' 안내를 따른다.
-  codesign --force --deep --sign - "$app"
+  local sign_identity="${MACOS_SIGNING_IDENTITY:-${APPLE_SIGNING_IDENTITY:--}}"
+  # 고정 코드 서명 인증서가 있으면 designated requirement 를 인증서 해시에 묶어 업데이트 시 TCC 권한을 유지한다.
+  codesign --force --deep --sign "$sign_identity" "$app"
+  codesign -dv -r - "$app" 2>&1
+  codesign --verify --deep --strict --verbose=2 "$app"
 
   local stage=build/dmg
   rm -rf "$stage" && mkdir -p "$stage"

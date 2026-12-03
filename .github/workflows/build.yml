@@ -6,6 +6,8 @@ name: Build
 # 윈도우 코드 서명 (SignPath Foundation, 오픈 소스 무료): 저장소 Secrets 에 SIGNPATH_API_TOKEN, 변수(Variables)에
 # SIGNPATH_ORGANIZATION_ID 가 있을 때만 서명한다 (없으면 서명 없이 지금처럼). 서명 요청은 릴리스마다 두 번이고 SignPath 에서 승인해야 끝난다:
 #   1) GodseonSync.exe + 제거 프로그램  2) 설치 파일. SignPath 에 넣을 아티팩트 설정은 .signpath/artifact-configurations/*.xml
+# macOS 코드 서명: 저장소 Secrets 에 MACOS_CERTIFICATE · MACOS_CERTIFICATE_PASSWORD · MACOS_SIGNING_IDENTITY 가
+# 모두 있을 때만 임시 키체인에 임포트해 서명한다 (없으면 ad-hoc `-` 로 폴백).
 on:
   push:
     tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
@@ -31,6 +33,8 @@ jobs:
   macos:
     needs: test
     runs-on: macos-latest
+    env:
+      MACOS_SIGN: ${{ secrets.MACOS_CERTIFICATE != '' && secrets.MACOS_CERTIFICATE_PASSWORD != '' && secrets.MACOS_SIGNING_IDENTITY != '' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -38,11 +42,43 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+      - name: Import macOS code signing certificate
+        if: env.MACOS_SIGN == 'true'
+        env:
+          MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+        run: |
+          CERT_PATH="$RUNNER_TEMP/macos-signing.p12"
+          KEYCHAIN_PATH="$RUNNER_TEMP/godseonsync-signing.keychain-db"
+          KEYCHAIN_PASSWORD="$(openssl rand -base64 24)"
+          trap 'rm -f "$CERT_PATH"' EXIT
+          echo "$MACOS_CERTIFICATE" | tr -d '\r\n' | base64 --decode > "$CERT_PATH"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          echo "MACOS_SIGNING_KEYCHAIN=$KEYCHAIN_PATH" >> "$GITHUB_ENV"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security import "$CERT_PATH" -k "$KEYCHAIN_PATH" -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          KEYCHAINS=("$KEYCHAIN_PATH")
+          while IFS= read -r kc; do
+            kc="${kc#"${kc%%[![:space:]]*}"}"
+            kc="${kc%\"}"
+            kc="${kc#\"}"
+            if [ -n "$kc" ]; then
+              KEYCHAINS+=("$kc")
+            fi
+          done < <(security list-keychains -d user)
+          security list-keychains -d user -s "${KEYCHAINS[@]}"
+          security find-identity -p codesigning "$KEYCHAIN_PATH"
       - name: Build app and dmg
         env:
           GS_GOOGLE_CLIENT_ID: ${{ secrets.GS_GOOGLE_CLIENT_ID }}
           GS_GOOGLE_CLIENT_SECRET: ${{ secrets.GS_GOOGLE_CLIENT_SECRET }}
+          MACOS_SIGNING_IDENTITY: ${{ env.MACOS_SIGN == 'true' && secrets.MACOS_SIGNING_IDENTITY || '-' }}
         run: scripts/build.sh mac
+      - name: Clean up macOS signing keychain
+        if: always() && env.MACOS_SIGNING_KEYCHAIN != ''
+        run: security delete-keychain "$MACOS_SIGNING_KEYCHAIN" || true
       - uses: actions/upload-artifact@v4
         with:
           name: release-macos
