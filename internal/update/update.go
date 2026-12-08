@@ -305,7 +305,7 @@ type Line struct {
 
 // CardLine 은 앱 업데이트 칸에 보일 글이다. now 는 확인 시각을 '15:04' 로 쓸지 '1월 2일 15:04' 로 쓸지 정한다.
 func CardLine(c Check, cur, skipped string, auto bool, now time.Time) Line {
-	name := "GodseonSync " + cur
+	name := "Godseon Sync " + cur
 	switch {
 	case DevBuild(cur):
 		return Line{Tone: "muted", Title: name, Detail: i18n.T("개발 빌드라 새 버전을 확인하지 않습니다.")}
@@ -327,7 +327,7 @@ func CardLine(c Check, cur, skipped string, auto bool, now time.Time) Line {
 		return Line{Tone: "ok", Title: i18n.T("%s — 최신 버전입니다", name), Detail: i18n.T("%s에 GitHub 릴리스에서 확인", clock(c.At, now))}
 	}
 	if auto {
-		return Line{Tone: "muted", Title: name, Detail: i18n.T("다음에 GodseonSync 가 켜질 때 확인합니다 — ‘지금 확인’을 누르면 바로 확인합니다.")}
+		return Line{Tone: "muted", Title: name, Detail: i18n.T("다음에 Godseon Sync 가 켜질 때 확인합니다 — ‘지금 확인’을 누르면 바로 확인합니다.")}
 	}
 	return Line{Tone: "muted", Title: name, Detail: i18n.T("켤 때 확인이 꺼져 있습니다 — ‘지금 확인’을 누르면 확인합니다.")}
 }

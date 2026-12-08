@@ -11,7 +11,7 @@ import "github.com/afy0817/GodseonSync/internal/i18n"
 var ErrUnsupported = i18n.Error("이 OS 에서는 전용 창을 쓸 수 없습니다")
 
 const (
-	Title  = "GodseonSync"
+	Title  = "Godseon Sync"
 	Width  = 1040
 	Height = 820
 )

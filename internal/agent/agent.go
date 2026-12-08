@@ -118,9 +118,9 @@ func Run(opt Options) error {
 			_ = os.Remove(store.UIFile())
 		}
 	}()
-	store.Log("GodseonSync 시작 (설정 화면 포트 %d)", a.srv.Port)
+	store.Log("Godseon Sync 시작 (설정 화면 포트 %d)", a.srv.Port)
 	platform.SetupNotifications(a.OpenUI, func(msg string) {
-		store.Log("OS 알림을 보내지 못했습니다 (시스템 설정 › 알림에서 GodseonSync 를 허용하세요): %s", msg)
+		store.Log("OS 알림을 보내지 못했습니다 (시스템 설정 › 알림에서 Godseon Sync 를 허용하세요): %s", msg)
 	})
 	a.srv.Update.OnChange = a.refreshTray
 	go func() { _ = a.srv.Serve(l) }()
@@ -224,7 +224,7 @@ func (a *Agent) Quit() {
 		for deadline := time.Now().Add(90 * time.Second); a.isRunning() && time.Now().Before(deadline); {
 			time.Sleep(200 * time.Millisecond)
 		}
-		store.Log("GodseonSync 종료")
+		store.Log("Godseon Sync 종료")
 		time.Sleep(300 * time.Millisecond)
 		close(a.quit)
 		systray.Quit()
@@ -310,7 +310,7 @@ func (a *Agent) runSync(opt engine.Options) bool {
 		// 다시 시도해도 같은 오류면 OS 알림은 처음 한 번만 (알림 센터에는 같은 알림의 횟수가 늘어난다)
 		if msg := err.Error(); msg != a.lastFail {
 			a.lastFail = msg
-			platform.Notify("GodseonSync", i18n.T("동기화 중단: %v", err))
+			platform.Notify("Godseon Sync", i18n.T("동기화 중단: %v", err))
 		}
 		return false
 	}
@@ -319,10 +319,10 @@ func (a *Agent) runSync(opt engine.Options) bool {
 		return true
 	}
 	if len(res.Failed) > 0 {
-		platform.Notify("GodseonSync", i18n.T("동기화 실패: %s", strings.Join(res.Failed, ", ")))
+		platform.Notify("Godseon Sync", i18n.T("동기화 실패: %s", strings.Join(res.Failed, ", ")))
 	}
 	if len(res.NeedChoice) > 0 {
-		platform.Notify("GodseonSync", i18n.T("이 PC 와 드라이브에 둘 다 파일이 있어 멈춘 폴더가 있습니다. 설정 화면에서 어느 쪽으로 맞출지 고르세요: %s", strings.Join(res.NeedChoice, ", ")))
+		platform.Notify("Godseon Sync", i18n.T("이 PC 와 드라이브에 둘 다 파일이 있어 멈춘 폴더가 있습니다. 설정 화면에서 어느 쪽으로 맞출지 고르세요: %s", strings.Join(res.NeedChoice, ", ")))
 	}
 	return true
 }
@@ -342,8 +342,8 @@ func (a *Agent) checkUpdate() {
 		return
 	}
 	store.Log("새 버전 %s 이(가) 있습니다 (지금 %s)", r.Version, cur)
-	store.AddNotice("info", i18n.T("새 버전 GodseonSync %s", r.Version), i18n.T("지금 쓰는 버전 %s. 설정 › 일반 › 앱 업데이트에서 받거나 이 버전을 건너뛸 수 있습니다.", cur))
-	platform.Notify("GodseonSync", i18n.T("새 버전 GodseonSync %s 이(가) 나왔습니다. 설정 › 일반 › 앱 업데이트에서 받을 수 있습니다.", r.Version))
+	store.AddNotice("info", i18n.T("새 버전 Godseon Sync %s", r.Version), i18n.T("지금 쓰는 버전 %s. 설정 › 일반 › 앱 업데이트에서 받거나 이 버전을 건너뛸 수 있습니다.", cur))
+	platform.Notify("Godseon Sync", i18n.T("새 버전 Godseon Sync %s 이(가) 나왔습니다. 설정 › 일반 › 앱 업데이트에서 받을 수 있습니다.", r.Version))
 }
 
 // pendingUpdate 는 트레이 메뉴에 보일 새 버전이다 (없으면 nil).
@@ -391,7 +391,7 @@ func setTrayIcon(state icon.State, rotate float64) {
 
 func (a *Agent) onTrayReady() {
 	setTrayIcon(icon.Normal, 0)
-	systray.SetTooltip("GodseonSync")
+	systray.SetTooltip("Godseon Sync")
 	m := &trayMenu{}
 	m.status = systray.AddMenuItem("", "")
 	m.status.Disable()
@@ -418,14 +418,14 @@ func (a *Agent) onTrayReady() {
 			case <-m.update.ClickedCh:
 				if r := a.pendingUpdate(); r != nil {
 					if err := platform.OpenBrowser(update.DownloadHere(r, platform.Executable())); err != nil {
-						platform.Notify("GodseonSync", err.Error())
+						platform.Notify("Godseon Sync", err.Error())
 					}
 				}
 			case <-m.open.ClickedCh:
 				a.OpenUI()
 			case <-m.sync.ClickedCh:
 				if err := a.StartSync(engine.Options{}); err != nil {
-					platform.Notify("GodseonSync", err.Error())
+					platform.Notify("Godseon Sync", err.Error())
 				}
 			case <-m.pause.ClickedCh:
 				s := store.LoadSettings()
@@ -460,13 +460,13 @@ func (a *Agent) refreshTray() {
 		m.update.Hide()
 	}
 	m.open.SetTitle(i18n.T("설정 열기…"))
-	m.open.SetTooltip(i18n.T("GodseonSync 설정 화면을 엽니다"))
+	m.open.SetTooltip(i18n.T("Godseon Sync 설정 화면을 엽니다"))
 	m.sync.SetTitle(i18n.T("지금 동기화"))
 	m.sync.SetTooltip(i18n.T("모든 폴더를 지금 동기화합니다"))
 	m.pause.SetTitle(i18n.T("자동 동기화 일시 정지"))
-	m.quit.SetTitle(i18n.T("GodseonSync 종료"))
+	m.quit.SetTitle(i18n.T("Godseon Sync 종료"))
 	m.quit.SetTooltip(i18n.T("백그라운드 동기화를 멈추고 끝냅니다"))
-	systray.SetTooltip("GodseonSync — " + text)
+	systray.SetTooltip("Godseon Sync — " + text)
 	if s.Paused {
 		m.pause.Check()
 	} else {

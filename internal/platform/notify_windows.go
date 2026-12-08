@@ -75,7 +75,7 @@ func registerNotify(exe string) error {
 		return err
 	}
 	for _, v := range []struct{ key, name, value string }{
-		{aumidKey, "DisplayName", "GodseonSync"},
+		{aumidKey, "DisplayName", "Godseon Sync"},
 		{aumidKey, "IconUri", png},
 		{schemeKey, "", "URL:GodseonSync"},
 		{schemeKey, "URL Protocol", ""},
@@ -138,7 +138,7 @@ func toastXML(title, message string, own bool) string {
 	}
 	b.WriteString(`><visual><binding template="ToastGeneric">`)
 	for _, s := range []string{title, message} {
-		if s == "" || (own && s == "GodseonSync") {
+		if s == "" || (own && (s == "GodseonSync" || s == "Godseon Sync")) {
 			continue
 		}
 		b.WriteString("<text>")

@@ -50,7 +50,7 @@ build_mac() {
     echo "== macOS ${arch}"
     CGO_ENABLED=1 GOOS=darwin GOARCH=$arch go build -trimpath -ldflags "$LDFLAGS" -o "build/mac-${arch}/GodseonSync" .
   done
-  local app=build/mac/GodseonSync.app
+  local app="build/mac/Godseon Sync.app"
   rm -rf build/mac && mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
   lipo -create -output "$app/Contents/MacOS/GodseonSync" build/mac-arm64/GodseonSync build/mac-amd64/GodseonSync
   sed "s/__VERSION__/${VERSION}/g" packaging/macos/Info.plist > "$app/Contents/Info.plist"
@@ -69,7 +69,7 @@ build_mac() {
   ln -s /Applications "$stage/Applications"
   local dmg="dist/GodseonSync-${VERSION}-mac.dmg"
   rm -f "$dmg"
-  hdiutil create -volname "GodseonSync" -srcfolder "$stage" -ov -format UDZO "$dmg" >/dev/null
+  hdiutil create -volname "Godseon Sync" -srcfolder "$stage" -ov -format UDZO "$dmg" >/dev/null
   echo "→ $dmg"
 }
 

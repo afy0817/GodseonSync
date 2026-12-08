@@ -2,8 +2,9 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>CFBundleName</key><string>GodseonSync</string>
-	<key>CFBundleDisplayName</key><string>GodseonSync</string>
+	<key>CFBundleName</key><string>Godseon Sync</string>
+	<key>CFBundleDisplayName</key><string>Godseon Sync</string>
+	<key>CFBundleGetInfoString</key><string>Godseon Sync — 폴더 양방향 동기화 (Folder Sync: Google Drive, SFTP)</string>
 	<key>CFBundleIdentifier</key><string>io.github.afy0817.godseonsync</string>
 	<key>CFBundleExecutable</key><string>GodseonSync</string>
 	<key>CFBundleIconFile</key><string>AppIcon</string>
@@ -11,10 +12,30 @@
 	<key>CFBundleShortVersionString</key><string>__VERSION__</string>
 	<key>CFBundleVersion</key><string>__VERSION__</string>
 	<key>CFBundleDevelopmentRegion</key><string>ko</string>
+	<key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
 	<key>LSMinimumSystemVersion</key><string>13.0</string>
 	<key>LSUIElement</key><true/>
 	<key>NSHighResolutionCapable</key><true/>
 	<key>NSHumanReadableCopyright</key><string>MIT License — https://github.com/afy0817/GodseonSync</string>
+	<key>MDItemKeywords</key>
+	<array>
+		<string>Sync</string>
+		<string>Folder Sync</string>
+		<string>File Sync</string>
+		<string>Backup</string>
+		<string>Google Drive</string>
+		<string>SFTP</string>
+		<string>rclone</string>
+		<string>Godseon Sync</string>
+		<string>GodseonSync</string>
+		<string>갓선 싱크</string>
+		<string>갓선싱크</string>
+		<string>동기화</string>
+		<string>폴더 동기화</string>
+		<string>파일 동기화</string>
+		<string>백업</string>
+		<string>구글 드라이브</string>
+	</array>
 	<key>NSAppTransportSecurity</key>
 	<dict><key>NSAllowsLocalNetworking</key><true/></dict>
 	<key>NSDocumentsFolderUsageDescription</key><string>동기화할 폴더가 문서 폴더 안에 있으면 접근해야 합니다.</string>

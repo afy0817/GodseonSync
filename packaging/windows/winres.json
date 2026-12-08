@@ -18,12 +18,13 @@
         },
         "info": {
           "0409": {
+            "Comments": "여러 PC의 폴더를 구글 드라이브·SFTP로 양방향 동기화 (Folder Sync)",
             "CompanyName": "afy0817",
-            "FileDescription": "GodseonSync",
+            "FileDescription": "Godseon Sync — 폴더 양방향 동기화 (Folder Sync)",
             "InternalName": "GodseonSync",
             "LegalCopyright": "Copyright (c) 2026 afy0817. MIT License.",
             "OriginalFilename": "GodseonSync.exe",
-            "ProductName": "GodseonSync",
+            "ProductName": "Godseon Sync",
             "ProductVersion": "0.0.0"
           }
         }

@@ -48,10 +48,12 @@ func setAutostart(enabled bool) error {
 }
 
 func createStartMenuShortcut(exe string) {
-	script := "$p = Join-Path ([Environment]::GetFolderPath('Programs')) 'GodseonSync.lnk';" +
+	script := "$dir = [Environment]::GetFolderPath('Programs');" +
+		"Remove-Item -LiteralPath (Join-Path $dir 'GodseonSync.lnk') -ErrorAction SilentlyContinue;" +
+		"$p = Join-Path $dir 'Godseon Sync.lnk';" +
 		"$s = (New-Object -ComObject WScript.Shell).CreateShortcut($p);" +
 		"$s.TargetPath = " + psString(exe) + "; $s.WorkingDirectory = " + psString(filepath.Dir(exe)) + ";" +
-		"$s.Description = 'GodseonSync'; $s.Save()"
+		"$s.Description = '폴더 양방향 동기화 - Google Drive, SFTP (Folder Sync)'; $s.Save()"
 	c := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-Command", script)
 	HideWindow(c)
 	_ = c.Run()

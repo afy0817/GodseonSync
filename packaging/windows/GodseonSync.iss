@@ -1,4 +1,4 @@
-; GodseonSync 윈도우 설치 파일 (Inno Setup 6)
+﻿; GodseonSync 윈도우 설치 파일 (Inno Setup 6)
 ; 먼저 scripts/build.sh windows 로 build\windows-amd64 를 만든 뒤:
 ;   iscc /DAppVersion=1.2.3 packaging\windows\GodseonSync.iss          (미리 릴리스는 /DAppVersion=1.2.3-beta /DAppNumVersion=1.2.3)
 ; 관리자 권한 없이 사용자 폴더(%LOCALAPPDATA%\Programs\GodseonSync)에 설치한다.
@@ -17,12 +17,13 @@
 
 [Setup]
 AppId={{8C1B5E2A-6F7D-4C3B-9A1E-2D4F6B8A0C11}
-AppName=GodseonSync
+AppName=Godseon Sync
 AppVersion={#AppVersion}
-AppVerName=GodseonSync {#AppVersion}
+AppVerName=Godseon Sync {#AppVersion}
 AppPublisher=afy0817
 AppPublisherURL=https://github.com/afy0817/GodseonSync
 AppSupportURL=https://github.com/afy0817/GodseonSync/issues
+AppComments=여러 PC의 폴더를 구글 드라이브·SFTP로 양방향 동기화 (Folder Sync)
 DefaultDirName={localappdata}\Programs\GodseonSync
 DisableProgramGroupPage=yes
 DisableDirPage=auto
@@ -33,18 +34,18 @@ OutputDir=..\..\dist
 OutputBaseFilename=GodseonSync-{#AppVersion}-windows-setup
 SetupIconFile=..\..\build\icons\app.ico
 UninstallDisplayIcon={app}\GodseonSync.exe
-UninstallDisplayName=GodseonSync
+UninstallDisplayName=Godseon Sync
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 ; 설치 파일·제거 프로그램의 버전 정보 (코드 서명이 제품 이름·버전을 확인한다)
 VersionInfoVersion={#AppNumVersion}
 VersionInfoTextVersion={#AppNumVersion}
-VersionInfoProductName=GodseonSync
+VersionInfoProductName=Godseon Sync
 VersionInfoProductVersion={#AppNumVersion}
 VersionInfoProductTextVersion={#AppNumVersion}
 VersionInfoCompany=afy0817
-VersionInfoDescription=GodseonSync Setup
+VersionInfoDescription=Godseon Sync Setup — Folder Sync
 VersionInfoCopyright=Copyright (c) 2026 afy0817. MIT License.
 #ifdef SignUninstaller
 SignedUninstaller=yes
@@ -57,23 +58,31 @@ Name: "korean"; MessagesFile: "compiler:Languages\Korean.isl"
 #endif
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
+[InstallDelete]
+; 이전 버전의 띄어쓰기 없는 바로가기(GodseonSync.lnk)가 남지 않도록
+Type: files; Name: "{userprograms}\GodseonSync.lnk"
+
 [Files]
 Source: "..\..\build\windows-amd64\GodseonSync.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\build\windows-amd64\LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\build\windows-amd64\THIRD_PARTY_LICENSES.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{userprograms}\GodseonSync"; Filename: "{app}\GodseonSync.exe"
+; 시작 메뉴 바로가기: 공백을 넣어 Windows 검색에서 'sync' 와 'godseon' 모두 매칭되게 한다 (UTF-8 BOM 파일)
+Name: "{userprograms}\Godseon Sync"; Filename: "{app}\GodseonSync.exe"; Comment: "폴더 양방향 동기화 - Google Drive, SFTP (Folder Sync)"; AppUserModelID: "GodseonSync"
 
 [Registry]
 ; 앱이 실행될 때 이 사용자 레지스트리에 등록하는 알림 앱 이름·아이콘(AppUserModelId)과, 알림을 누르면 설정 창을 여는 godseonsync: 주소.
 ; 설치할 때는 만들지 않고(dontcreatekey) 제거할 때 지운다 (uninsdeletekey)
 Root: HKCU; Subkey: "Software\Classes\AppUserModelId\GodseonSync"; Flags: uninsdeletekey dontcreatekey
 Root: HKCU; Subkey: "Software\Classes\godseonsync"; Flags: uninsdeletekey dontcreatekey
+Root: HKCU; Subkey: "Software\Classes\Applications\GodseonSync.exe"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "Godseon Sync"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\Applications\GodseonSync.exe"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "폴더 양방향 동기화 - Google Drive, SFTP (Folder Sync)"
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\App Paths\GodseonSync.exe"; ValueType: string; ValueName: ""; ValueData: "{app}\GodseonSync.exe"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\App Paths\GodseonSync.exe"; ValueType: string; ValueName: "Path"; ValueData: "{app}"
 
 [Run]
-; 설명 문구는 Inno Setup 기본 번역(LaunchProgram)을 쓴다 — 이 파일은 BOM 없는 UTF-8 이라 한글을 직접 쓰면 깨질 수 있다
-Filename: "{app}\GodseonSync.exe"; Description: "{cm:LaunchProgram,GodseonSync}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\GodseonSync.exe"; Description: "{cm:LaunchProgram,Godseon Sync}"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
 ; 실행 중인 GodseonSync 를 끝내고, 로그인 자동 실행 등록을 지운다 (동기화한 파일과 설정은 그대로 둔다)

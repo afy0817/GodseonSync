@@ -267,14 +267,14 @@ func TestCardLine(t *testing.T) {
 		auto                bool
 		tone, title, detail string
 	}{
-		{"개발 빌드", Check{State: "idle"}, "0.1.0-dev", "", true, "muted", "GodseonSync 0.1.0-dev", "개발 빌드라 새 버전을 확인하지 않습니다."},
-		{"켤 때 확인 꺼짐", Check{State: "idle"}, "0.1.4", "", false, "muted", "GodseonSync 0.1.4", "켤 때 확인이 꺼져 있습니다 — ‘지금 확인’을 누르면 확인합니다."},
-		{"켰지만 아직", Check{State: "idle"}, "0.1.4", "", true, "muted", "GodseonSync 0.1.4", "다음에 GodseonSync 가 켜질 때 확인합니다 — ‘지금 확인’을 누르면 바로 확인합니다."},
-		{"묻는 중", Check{State: "checking"}, "0.1.4", "", true, "busy", "GodseonSync 0.1.4", "새 버전을 확인하는 중…"},
-		{"실패", Check{State: "failed", Detail: "HTTP 403", At: at}, "0.1.4", "", true, "bad", "GodseonSync 0.1.4", "확인하지 못했습니다 (HTTP 403) — 인터넷 연결을 확인하고 다시 시도하세요."},
-		{"최신", Check{State: "done", Release: r, At: at}, "0.1.5", "", true, "ok", "GodseonSync 0.1.5 — 최신 버전입니다", "09:05에 GitHub 릴리스에서 확인"},
-		{"어제 확인", Check{State: "done", Release: r, At: at.AddDate(0, 0, -1)}, "0.1.5", "", true, "ok", "GodseonSync 0.1.5 — 최신 버전입니다", "12월 2일 09:05에 GitHub 릴리스에서 확인"},
-		{"릴리스 없음", Check{State: "done", At: at}, "0.1.4", "", true, "ok", "GodseonSync 0.1.4 — 최신 버전입니다", "09:05에 GitHub 릴리스에서 확인"},
+		{"개발 빌드", Check{State: "idle"}, "0.1.0-dev", "", true, "muted", "Godseon Sync 0.1.0-dev", "개발 빌드라 새 버전을 확인하지 않습니다."},
+		{"켤 때 확인 꺼짐", Check{State: "idle"}, "0.1.4", "", false, "muted", "Godseon Sync 0.1.4", "켤 때 확인이 꺼져 있습니다 — ‘지금 확인’을 누르면 확인합니다."},
+		{"켰지만 아직", Check{State: "idle"}, "0.1.4", "", true, "muted", "Godseon Sync 0.1.4", "다음에 Godseon Sync 가 켜질 때 확인합니다 — ‘지금 확인’을 누르면 바로 확인합니다."},
+		{"묻는 중", Check{State: "checking"}, "0.1.4", "", true, "busy", "Godseon Sync 0.1.4", "새 버전을 확인하는 중…"},
+		{"실패", Check{State: "failed", Detail: "HTTP 403", At: at}, "0.1.4", "", true, "bad", "Godseon Sync 0.1.4", "확인하지 못했습니다 (HTTP 403) — 인터넷 연결을 확인하고 다시 시도하세요."},
+		{"최신", Check{State: "done", Release: r, At: at}, "0.1.5", "", true, "ok", "Godseon Sync 0.1.5 — 최신 버전입니다", "09:05에 GitHub 릴리스에서 확인"},
+		{"어제 확인", Check{State: "done", Release: r, At: at.AddDate(0, 0, -1)}, "0.1.5", "", true, "ok", "Godseon Sync 0.1.5 — 최신 버전입니다", "12월 2일 09:05에 GitHub 릴리스에서 확인"},
+		{"릴리스 없음", Check{State: "done", At: at}, "0.1.4", "", true, "ok", "Godseon Sync 0.1.4 — 최신 버전입니다", "09:05에 GitHub 릴리스에서 확인"},
 		{"새 버전", Check{State: "done", Release: r, At: at}, "0.1.4", "", true, "new", "새 버전 0.1.5", "지금 쓰는 버전 0.1.4 · 2026-12-03 공개"},
 		{"날짜 없음", Check{State: "done", Release: &Release{Version: "0.1.5"}, At: at}, "0.1.4", "", true, "new", "새 버전 0.1.5", "지금 쓰는 버전 0.1.4"},
 		{"건너뜀", Check{State: "done", Release: r, At: at}, "0.1.4", "0.1.5", true, "muted", "새 버전 0.1.5", "지금 쓰는 버전 0.1.4 · 2026-12-03 공개 · 건너뛴 버전이라 알리지 않습니다"},

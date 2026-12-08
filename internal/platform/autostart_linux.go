@@ -36,7 +36,18 @@ func setAutostart(enabled bool) error {
 		return err
 	}
 	exe := Executable()
-	entry := "[Desktop Entry]\nType=Application\nName=GodseonSync\nComment=GodseonSync\nTerminal=false\nCategories=Utility;\n"
+	entry := "[Desktop Entry]\n" +
+		"Type=Application\n" +
+		"Name=Godseon Sync\n" +
+		"Name[ko]=Godseon Sync\n" +
+		"GenericName=Folder Sync\n" +
+		"GenericName[ko]=폴더 양방향 동기화\n" +
+		"Comment=Two-way folder sync across PCs via Google Drive or SFTP\n" +
+		"Comment[ko]=여러 PC의 폴더를 구글 드라이브·SFTP로 양방향 동기화\n" +
+		"Keywords=Sync;Folder Sync;File Sync;Backup;Google Drive;SFTP;rclone;Godseon Sync;GodseonSync;갓선 싱크;갓선싱크;\n" +
+		"Keywords[ko]=동기화;폴더 동기화;파일 동기화;백업;구글 드라이브;SFTP;Godseon Sync;GodseonSync;갓선 싱크;갓선싱크;\n" +
+		"Terminal=false\n" +
+		"Categories=Utility;FileTransfer;Network;\n"
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}

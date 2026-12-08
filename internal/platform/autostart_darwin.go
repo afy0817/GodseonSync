@@ -31,7 +31,7 @@ func AutostartEnabled() bool {
 func AutostartProblem() string {
 	exe := Executable()
 	if strings.Contains(exe, "/AppTranslocation/") || strings.HasPrefix(exe, "/Volumes/") {
-		return i18n.T("GodseonSync.app 을 응용 프로그램(Applications) 폴더로 옮긴 뒤 다시 실행하세요. 지금 위치에서는 자동 실행을 등록할 수 없습니다.")
+		return i18n.T("Godseon Sync.app 을 응용 프로그램(Applications) 폴더로 옮긴 뒤 다시 실행하세요. 지금 위치에서는 자동 실행을 등록할 수 없습니다.")
 	}
 	return ""
 }

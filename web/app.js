@@ -35,7 +35,7 @@ async function api(path, body) {
   try {
     res = await fetch(path, opt);
   } catch (e) {
-    const err = new Error(t('GodseonSync 에 연결할 수 없습니다. 프로그램이 꺼졌다면 다시 실행하세요.'));
+    const err = new Error(t('Godseon Sync 에 연결할 수 없습니다. 프로그램이 꺼졌다면 다시 실행하세요.'));
     err.offline = true;
     throw err;
   }
@@ -371,7 +371,7 @@ async function loadOverview() {
   if (!S.setup.name) S.setup.name = st.client_name || S.overview.hostname;
   S.update = S.overview.update;
   renderVersion();
-  document.title = `GodseonSync — ${st.client_name}`;
+  document.title = `Godseon Sync — ${st.client_name}`;
 }
 
 // applyRemote 는 받은 설정을 화면 상태에 넣는다. 고치는 중(dirty)이면 편집 내용과 편집 기준(draftBase)은 그대로 둔다.
@@ -563,7 +563,7 @@ function renderVersion() {
   $('#app-version').innerHTML = `v${esc(S.overview.app_version)}${p ? `<span class="update-dot" title="${esc(t('새 버전 {v} 이(가) 있습니다', { v: p.version }))}"></span>` : ''}`;
 }
 
-const updateHelp = () => t('받기는 이 PC 에 맞는 파일을 기본 브라우저로 엽니다. 설치해도 이 PC 의 설정·동기화 폴더는 그대로입니다 (맥은 트레이 메뉴의 GodseonSync 종료로 끈 뒤 앱을 바꿉니다).');
+const updateHelp = () => t('받기는 이 PC 에 맞는 파일을 기본 브라우저로 엽니다. 설치해도 이 PC 의 설정·동기화 폴더는 그대로입니다 (맥은 트레이 메뉴의 Godseon Sync 종료로 끈 뒤 앱을 바꿉니다).');
 
 // 설정 › 일반 › 앱 업데이트 칸 (글은 서버가 이 PC 언어로 만든다)
 function updateCardHtml() {
@@ -583,7 +583,7 @@ function updateCardHtml() {
           <button class="btn small" data-action="update-check" ${u.dev || u.state === 'checking' ? 'disabled' : ''}>${t('지금 확인')}</button>
         </div>
         <label class="switch"><input type="checkbox" data-bg="update_check" ${u.auto ? 'checked' : ''}><span class="track"></span>
-          <span>${t('켤 때 새 버전 확인')}<br><span class="muted small">${t('GodseonSync 가 켜질 때 GitHub 에 최신 릴리스 정보를 한 번 묻습니다. 앱 버전·파일·사용 정보는 보내지 않습니다.')}</span></span></label>
+          <span>${t('켤 때 새 버전 확인')}<br><span class="muted small">${t('Godseon Sync 가 켜질 때 GitHub 에 최신 릴리스 정보를 한 번 묻습니다. 앱 버전·파일·사용 정보는 보내지 않습니다.')}</span></span></label>
         ${r ? `<div class="row wrap"><button class="btn ghost small" data-action="${l.skipped ? 'update-unskip' : 'update-skip'}">${l.skipped ? t('건너뛰기 취소') : t('이 버전 건너뛰기')}</button>
           <span class="muted small">${updateHelp()}</span></div>` : ''}
       </div>
@@ -596,7 +596,7 @@ function renderUpdateNotice() {
   const p = S.update?.notice && S.update.pending;
   root.hidden = !p;
   root.innerHTML = p ? `
-    <div class="un-head"><b>${esc(t('새 버전 GodseonSync {v}', { v: p.version }))}</b>
+    <div class="un-head"><b>${esc(t('새 버전 Godseon Sync {v}', { v: p.version }))}</b>
       <button class="btn ghost small" data-action="update-dismiss">${t('닫기')}</button></div>
     <p class="muted small">${updateHelp()}</p>
     <div class="row un-actions">
@@ -658,7 +658,7 @@ function renderSetup() {
   const step2Done = !!probe;
   return `
     <div class="hero">
-      <h1>${t('GodseonSync 시작하기')}</h1>
+      <h1>${t('Godseon Sync 시작하기')}</h1>
       <p>${t('여러 PC 의 폴더를 구글 드라이브나 SFTP 서버를 거쳐 폴더 구조 그대로 동기화합니다.')}</p>
     </div>
     <div class="card steps">
@@ -1011,7 +1011,7 @@ function renderSettingsTab(cfg) {
         <select data-bg="language" style="width:auto">${Object.entries(LANGS).map(([k, v]) => `<option value="${k}" ${LANG === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div></div>
     </section>
     <section class="section">
-      <div class="section-head"><div><h2>${t('백그라운드 실행')}</h2><p>${ov.os === 'mac' ? t('GodseonSync 는 메뉴 막대 아이콘으로 실행되고, 정해진 주기마다 동기화합니다.') : t('GodseonSync 는 작업 표시줄 알림 영역 아이콘으로 실행되고, 정해진 주기마다 동기화합니다.')}</p></div></div>
+      <div class="section-head"><div><h2>${t('백그라운드 실행')}</h2><p>${ov.os === 'mac' ? t('Godseon Sync 는 메뉴 막대 아이콘으로 실행되고, 정해진 주기마다 동기화합니다.') : t('Godseon Sync 는 작업 표시줄 알림 영역 아이콘으로 실행되고, 정해진 주기마다 동기화합니다.')}</p></div></div>
       <div class="card stack">
         <label class="switch"><input type="checkbox" data-bg="autostart" ${ov.autostart.enabled ? 'checked' : ''}><span class="track"></span><span>${t('로그인할 때 자동으로 실행')}</span></label>
         <label class="switch"><input type="checkbox" data-bg="start_in_tray" ${st.start_in_tray ? 'checked' : ''}><span class="track"></span>
@@ -1043,7 +1043,7 @@ function renderSettingsTab(cfg) {
           <button class="btn small" data-action="reset">${t('처음 설정 다시 하기')}</button>
           <button class="btn small" data-action="disconnect">${t('구글 계정 연결 해제')}</button>
           <span class="spacer"></span>
-          <button class="btn small danger" data-action="quit">${t('GodseonSync 종료')}</button>
+          <button class="btn small danger" data-action="quit">${t('Godseon Sync 종료')}</button>
         </div>
       </div>
     </section>`;
@@ -1961,9 +1961,9 @@ const actions = {
     render();
   },
   async quit() {
-    if (!(await confirmBox(t('GodseonSync 종료'), t('백그라운드 동기화도 멈춥니다. 다시 켜려면 GodseonSync 를 실행하세요.'), t('종료'), true))) return;
+    if (!(await confirmBox(t('Godseon Sync 종료'), t('백그라운드 동기화도 멈춥니다. 다시 켜려면 Godseon Sync 를 실행하세요.'), t('종료'), true))) return;
     await api('/api/quit', {});
-    $('#main').innerHTML = t('<div class="empty">GodseonSync 를 종료했습니다. 이 창은 닫아도 됩니다.</div>');
+    $('#main').innerHTML = t('<div class="empty">Godseon Sync 를 종료했습니다. 이 창은 닫아도 됩니다.</div>');
     $('#topbar-right').innerHTML = '';
     clearInterval(pollTimer);
   },
