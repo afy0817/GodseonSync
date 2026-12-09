@@ -56,7 +56,7 @@ func setupNotify(onClick func(), onError func(string)) {
 	notifyMu.Lock()
 	notifyError = onError
 	notifyMu.Unlock()
-	if SeparateHome() { // 시험용 인스턴스는 실제 앱의 등록(누르면 실행할 파일)을 바꾸지 않는다
+	if SeparateHome() || IsPackaged() { // 시험용 인스턴스나 MSIX(매니페스트가 AUMID·프로토콜 등록)는 레지스트리를 건드리지 않는다
 		return
 	}
 	if err := registerNotify(Executable()); err != nil {
@@ -116,6 +116,14 @@ func reportNotify(msg string) {
 }
 
 func nativeNotify(title, message string) bool {
+	if IsPackaged() {
+		err := showToast("", toastXML(title, message, true))
+		if err == nil {
+			return true
+		}
+		reportNotify(err.Error())
+		return errors.Is(err, errToastDisabled)
+	}
 	own := registered()
 	id := appID
 	if !own { // 등록하지 못했으면 PowerShell 의 앱 ID 를 빌린다 (누를 곳은 없음)
@@ -229,14 +237,20 @@ func showToast(aumid, content string) error {
 		return err
 	}
 	defer mgr.release()
-	id, freeID, err := hstring(aumid)
-	if err != nil {
-		return err
-	}
-	defer freeID()
 	var notifier *comObject
-	if hr := mgr.call(7, id, uintptr(unsafe.Pointer(&notifier))); hr != 0 { // CreateToastNotifierWithId
-		return fmt.Errorf("CreateToastNotifier: 0x%08x", hr)
+	if aumid == "" {
+		if hr := mgr.call(6, uintptr(unsafe.Pointer(&notifier))); hr != 0 { // CreateToastNotifier (MSIX 패키지 앱)
+			return fmt.Errorf("CreateToastNotifier: 0x%08x", hr)
+		}
+	} else {
+		id, freeID, err := hstring(aumid)
+		if err != nil {
+			return err
+		}
+		defer freeID()
+		if hr := mgr.call(7, id, uintptr(unsafe.Pointer(&notifier))); hr != 0 { // CreateToastNotifierWithId
+			return fmt.Errorf("CreateToastNotifier: 0x%08x", hr)
+		}
 	}
 	defer notifier.release()
 	var setting int32

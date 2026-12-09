@@ -24,8 +24,7 @@
 | OS | 파일 | 설치 |
 |---|---|---|
 | macOS 13 이상 (Intel·Apple Silicon) | `GodseonSync-<버전>-mac.dmg` | 열어서 GodseonSync 를 **응용 프로그램** 폴더로 끌어 놓습니다 |
-| Windows 10/11 (64비트) | `GodseonSync-<버전>-windows-setup.exe` | 실행합니다 (관리자 권한 필요 없음) |
-| Windows (설치 없이) | `GodseonSync-<버전>-windows-portable.zip` | 원하는 폴더에 풀고 `GodseonSync.exe` 를 실행합니다 |
+| Windows 10/11 (64비트) | **Microsoft Store** (MSIX) | Microsoft Store 에서 설치합니다 (Microsoft 인증·서명 및 자동 업데이트 적용, `StartupTask` 자동 실행 지원) |
 | Linux (amd64·arm64) | `GodseonSync-<버전>-linux-<아키텍처>.tar.gz` | 풀고 `./godseonsync` 를 실행합니다 |
 
 ### 처음 실행할 때 경고가 뜨면
@@ -36,14 +35,8 @@
   "GodseonSync 이(가) 차단되었습니다" 옆 **그래도 열기**를 누릅니다.
   - 동기화할 폴더가 문서·데스크탑 등에 있으면 "GodseonSync 가 ○○ 폴더에 접근하려고 함" 창에서 **허용**을 누릅니다.
   - "GodseonSync 에서 알림을 보내려고 합니다" 가 뜨면 **허용**을 누릅니다 (동기화 실패·결정 필요를 알려 줍니다).
-- **윈도우**: "Windows의 PC 보호" 창이 뜨면 **추가 정보 › 실행**을 누릅니다.
+- **윈도우**: Microsoft Store(MSIX) 로 배포되어 Microsoft 인증·서명이 적용됩니다 (SmartScreen · 스마트 앱 컨트롤 통과).
   설정 창은 Microsoft Edge WebView2 를 씁니다 (Windows 10/11 에 기본으로 들어 있음). 없으면 기본 브라우저로 열립니다.
-  - **스마트 앱 컨트롤**(Windows 11, **Windows 보안 › 앱 및 브라우저 컨트롤**)이 켜져 있으면 서명 없는 GodseonSync 를 막을 수 있습니다.
-    잘 되다가도 Windows 의 평판 판단이 바뀌면 막히며, 그러면 알림에 "스마트 앱 컨트롤 … 이 GodseonSync 실행을 막았습니다" 가 뜨고 동기화가 멈춥니다.
-    스마트 앱 컨트롤에는 앱 하나만 허용하는 방법이 없어서, 계속 쓰려면 스마트 앱 컨트롤을 꺼야 합니다.
-    Windows 버전에 따라 한 번 끄면 Windows 를 다시 설치하기 전에는 다시 켤 수 없으니, 끌지는 직접 판단하세요.
-  - 코드 서명이 붙은 릴리스부터는 스마트 앱 컨트롤이 허용합니다 ([Code signing policy](#code-signing-policy)).
-    서명이 붙었는지는 `GodseonSync.exe` 속성 › **디지털 서명**에 'SignPath Foundation' 이 있는지로 봅니다.
 
 ## 처음 설정
 
@@ -237,16 +230,11 @@ GodseonSync 는 파일을 사용자의 PC 와 사용자 본인의 저장소(구�
 설정 › 일반 › 앱 업데이트의 **켤 때 새 버전 확인**으로 끌 수 있습니다.
 자세한 내용은 [개인정보처리방침](PRIVACY.md) 에 있습니다.
 
-## Code signing policy
+## Windows 배포 (Microsoft Store · MSIX)
 
-윈도우 배포 파일(`GodseonSync.exe`, 설치 파일, 제거 프로그램)은 SignPath Foundation 인증서로 코드 서명합니다.
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
-
-- 서명하는 파일은 이 저장소의 소스로 GitHub Actions 가 빌드한 것뿐이고, 릴리스마다 승인자가 서명 요청을 직접 승인합니다.
-- Committers and reviewers: [afy0817](https://github.com/afy0817)
-- Approvers: [afy0817](https://github.com/afy0817)
-- 개인정보: GodseonSync 는 사용자가 연결한 저장소(구글 드라이브·SFTP 서버) 말고 다른 곳으로 파일·사용 정보를 보내지 않습니다.
-  켤 때 GitHub 에 새 버전이 있는지 한 번 묻는 요청만 따로 있고 (앱 버전·파일·사용 정보는 넣지 않음), 설정에서 끌 수 있습니다 — [개인정보처리방침](PRIVACY.md).
+- `v*` 태그마다 `GodseonSync.exe` 와 `packaging/windows/AppxManifest.xml` 로 `.msix` 를 만들어 워크플로 아티팩트(`msix-windows`)에 보관합니다.
+- Partner Center 앱 등록 및 Microsoft Entra ID 연결 후 GitHub Secrets(`MSSTORE_TENANT_ID` · `MSSTORE_CLIENT_ID` · `MSSTORE_CLIENT_SECRET`)와 Variable(`MSSTORE_PRODUCT_ID`)을 설정하면 정식 태그 push 마다 `msstore-cli` 로 자동 제출됩니다.
+- MSIX 실행 시 `GetCurrentPackageFullName` 으로 자동 감지해 앱 내 GitHub 업데이트 확인·알림·트레이 항목을 숨기고, 로그인 자동 실행은 Windows `StartupTask` 로 동작합니다. 개인정보 안내는 [개인정보처리방침](PRIVACY.md) 에 있습니다.
 
 ## 라이선스
 
@@ -272,10 +260,6 @@ GodseonSync keeps folders on multiple PCs in two-way sync through Google Drive o
   A new version shows a dot next to the version and Settings, a notice in the settings window, the notification center, a system notification
   and **Download new version …** in the tray menu. Download opens this PC's file in your browser; you install it yourself. Skip this version hides it until a newer one.
 
-Download from [Releases](https://github.com/afy0817/GodseonSync/releases). On first launch, macOS may say the developer can't be verified:
-open **System Settings › Privacy & Security** and click **Open Anyway**. On Windows, click **More info › Run anyway**.
-Windows 11 **Smart App Control** may block the app because it isn't code-signed (syncing stops with a "Smart App Control … blocked GodseonSync" notice);
-it has no per-app exception, so the app only keeps working with Smart App Control turned off — decide that yourself, since on some Windows versions it can't be turned back on without reinstalling.
-Releases with a code signature (SignPath Foundation) are allowed by Smart App Control — see the [code signing policy](#code-signing-policy).
-Files move only between your PCs and your own storage. Apart from that, the only request is the update check to GitHub (`api.github.com`) at start,
+Download macOS and Linux builds from [Releases](https://github.com/afy0817/GodseonSync/releases); on Windows, install from the **Microsoft Store (MSIX)** (certified and signed by Microsoft, allowed by Smart App Control, with Store-managed updates so the in-app GitHub update check is hidden). On macOS, open **System Settings › Privacy & Security** and click **Open Anyway** on first launch.
+Files move only between your PCs and your own storage. On macOS and Linux, the only other request is the update check to GitHub (`api.github.com`) at start,
 which carries no app version, file or usage information and can be turned off — see the [privacy policy](PRIVACY.md).

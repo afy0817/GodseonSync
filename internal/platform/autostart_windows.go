@@ -14,6 +14,9 @@ const runValue = "GodseonSync"
 
 // AutostartEnabled 는 로그인할 때 자동으로 실행하도록 등록돼 있는지 알려 준다.
 func AutostartEnabled() bool {
+	if IsPackaged() {
+		return msixAutostartEnabled()
+	}
 	k, err := registry.OpenKey(registry.CURRENT_USER, runKey, registry.QUERY_VALUE)
 	if err != nil {
 		return false
@@ -28,6 +31,9 @@ func AutostartProblem() string { return "" }
 
 // setAutostart 는 로그인 자동 실행을 켜거나 끈다. 켤 때 시작 메뉴 바로가기도 만든다. (SetAutostart 가 부른다)
 func setAutostart(enabled bool) error {
+	if IsPackaged() {
+		return setMsixAutostart(enabled)
+	}
 	k, _, err := registry.CreateKey(registry.CURRENT_USER, runKey, registry.SET_VALUE)
 	if err != nil {
 		return err

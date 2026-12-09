@@ -291,4 +291,5 @@ var en = map[string]string{
 	"새 버전 %s 이(가) 있습니다 (지금 %s)": "New version %s is available (you have %s)",
 	"새 버전을 확인하지 못했습니다: %s":      "Couldn't check for a new version: %s",
 	"아직 확인한 새 버전이 없습니다.":        "No new version has been found yet.",
+	"Microsoft Store 가 업데이트를 관리합니다.": "Updates are managed by Microsoft Store.",
 }

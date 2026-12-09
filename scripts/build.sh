@@ -2,9 +2,7 @@
 # GodseonSync 배포 파일을 만든다.
 #
 #   scripts/build.sh mac       맥 유니버설 앱 → dist/GodseonSync-<버전>-mac.dmg   (맥에서만)
-#   scripts/build.sh windows   윈도우 실행 파일 → build/windows-amd64/GodseonSync.exe, dist/...-windows-portable.zip
-#                              설치 파일은 윈도우에서 Inno Setup 으로 packaging/windows/GodseonSync.iss 를 컴파일한다
-#   scripts/build.sh windows-zip  build/windows-amd64 로 portable zip 만 다시 만든다 (Actions 에서 exe 를 서명한 뒤)
+#   scripts/build.sh windows   윈도우 실행 파일 → build/windows-amd64/GodseonSync.exe (MSIX 패키징은 scripts/pack-msix.sh)
 #   scripts/build.sh linux     리눅스 → dist/GodseonSync-<버전>-linux-<아키텍처>.tar.gz
 #
 # 환경 변수
@@ -87,19 +85,6 @@ build_windows() {
   rm -f rsrc_windows_${arch}.syso
   licenses "$out/GodseonSync.exe" "$out/THIRD_PARTY_LICENSES.txt"
   cp LICENSE "$out/LICENSE.txt"
-  zip_windows
-}
-
-zip_windows() {
-  local out=build/windows-amd64
-  local zip="dist/GodseonSync-${VERSION}-windows-portable.zip"
-  rm -f "$zip"
-  if command -v zip >/dev/null; then
-    (cd "$out" && zip -q -r "../../$zip" GodseonSync.exe LICENSE.txt THIRD_PARTY_LICENSES.txt)
-  else
-    powershell -NoProfile -Command "Compress-Archive -Force -Path '$out/GodseonSync.exe','$out/LICENSE.txt','$out/THIRD_PARTY_LICENSES.txt' -DestinationPath '$zip'"
-  fi
-  echo "→ $zip"
 }
 
 build_linux() {
@@ -118,7 +103,6 @@ build_linux() {
 case "${1:-}" in
   mac) build_mac ;;
   windows) build_windows ;;
-  windows-zip) zip_windows ;;
   linux) build_linux ;;
-  *) echo "사용법: $0 mac|windows|windows-zip|linux" >&2; exit 2 ;;
+  *) echo "사용법: $0 mac|windows|linux" >&2; exit 2 ;;
 esac

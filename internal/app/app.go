@@ -51,6 +51,9 @@ func Main(args []string) int {
 	cmd := "open"
 	if len(args) > 0 {
 		cmd, args = args[0], args[1:]
+		if strings.HasPrefix(strings.ToLower(cmd), "godseonsync:") {
+			cmd = "open"
+		}
 	}
 	if cmd != "open" && cmd != "agent" && cmd != "window" {
 		platform.AttachParentConsole() // 윈도우: 명령 프롬프트에서 실행했을 때 출력이 보이게

@@ -125,7 +125,7 @@ func Run(opt Options) error {
 	a.srv.Update.OnChange = a.refreshTray
 	go func() { _ = a.srv.Serve(l) }()
 	go a.scheduler()
-	if store.LoadSettings().UpdateCheck && !update.DevBuild(buildinfo.Version) {
+	if !platform.IsPackaged() && store.LoadSettings().UpdateCheck && !update.DevBuild(buildinfo.Version) {
 		go a.checkUpdate()
 	}
 	if opt.OpenUI { // 로그인 자동 실행('시작시 트레이에서 실행')이면 처음 설정 전이라도 트레이에만 알린다
@@ -348,6 +348,9 @@ func (a *Agent) checkUpdate() {
 
 // pendingUpdate 는 트레이 메뉴에 보일 새 버전이다 (없으면 nil).
 func (a *Agent) pendingUpdate() *update.Release {
+	if platform.IsPackaged() {
+		return nil
+	}
 	return update.Pending(a.srv.Update.Snapshot(), buildinfo.Version, store.LoadSettings().SkippedUpdate)
 }
 

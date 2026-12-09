@@ -1139,6 +1139,9 @@ func (s *Server) quit(r *http.Request) (any, error) {
 
 // updateView 는 화면이 그리는 업데이트 확인 상태다: 설정 › 일반 › 앱 업데이트 칸의 글, 점(pending), 떠 있는 알림(notice).
 func (s *Server) updateView(st store.Settings) map[string]any {
+	if platform.IsPackaged() {
+		return nil
+	}
 	c := s.Update.Snapshot()
 	cur := buildinfo.Version
 	pending := update.Pending(c, cur, st.SkippedUpdate)
@@ -1159,6 +1162,9 @@ func (s *Server) updateState(r *http.Request) (any, error) {
 
 // updateCheck 는 '지금 확인': GitHub 에 최신 릴리스를 묻고 끝날 때까지 기다린다.
 func (s *Server) updateCheck(r *http.Request) (any, error) {
+	if platform.IsPackaged() {
+		return nil, fail(http.StatusBadRequest, "Microsoft Store 가 업데이트를 관리합니다.")
+	}
 	if update.DevBuild(buildinfo.Version) {
 		return nil, fail(http.StatusBadRequest, "개발 빌드라 새 버전을 확인하지 않습니다.")
 	}

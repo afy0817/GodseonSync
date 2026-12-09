@@ -3,9 +3,12 @@ name: Build
 # 버전 태그(v0.1.0, v0.2.0-beta 등)를 push 할 때만 돈다: 테스트 → 세 OS 빌드 → Release.
 # main 에 push 하거나 PR 을 열 때는 돌지 않는다.
 #
-# 윈도우 코드 서명 (SignPath Foundation, 오픈 소스 무료): 저장소 Secrets 에 SIGNPATH_API_TOKEN, 변수(Variables)에
-# SIGNPATH_ORGANIZATION_ID 가 있을 때만 서명한다 (없으면 서명 없이 지금처럼). 서명 요청은 릴리스마다 두 번이고 SignPath 에서 승인해야 끝난다:
-#   1) GodseonSync.exe + 제거 프로그램  2) 설치 파일. SignPath 에 넣을 아티팩트 설정은 .signpath/artifact-configurations/*.xml
+# Windows 배포 (Microsoft Store · MSIX):
+#   매 버전 태그마다 GodseonSync.exe 와 packaging/windows/AppxManifest.xml 로 .msix 를 만들어
+#   워크플로 아티팩트(msix-windows)로 보관한다.
+#   Secrets(MSSTORE_TENANT_ID · MSSTORE_CLIENT_ID · MSSTORE_CLIENT_SECRET)와 Variable(MSSTORE_PRODUCT_ID)이
+#   모두 설정되고 정식 태그(프리릴리즈 '-' 미포함)이면 msstore-cli 로 Partner Center 에 자동 제출한다.
+#   GitHub Releases 에는 macOS · Linux 파일만 올린다 (Windows 는 Microsoft Store 로 배포).
 # macOS 코드 서명: 저장소 Secrets 에 MACOS_CERTIFICATE · MACOS_CERTIFICATE_PASSWORD · MACOS_SIGNING_IDENTITY 가
 # 모두 있을 때만 임시 키체인에 임포트해 서명한다 (없으면 ad-hoc `-` 로 폴백).
 on:
@@ -87,11 +90,8 @@ jobs:
   windows:
     needs: test
     runs-on: windows-latest
-    permissions:
-      contents: read
-      actions: read # SignPath 가 이 작업과 산출물을 읽는다
     env:
-      SIGN: ${{ secrets.SIGNPATH_API_TOKEN != '' && vars.SIGNPATH_ORGANIZATION_ID != '' }}
+      MSSTORE_PUBLISH: ${{ secrets.MSSTORE_TENANT_ID != '' && secrets.MSSTORE_CLIENT_ID != '' && secrets.MSSTORE_CLIENT_SECRET != '' && vars.MSSTORE_PRODUCT_ID != '' }}
     defaults:
       run:
         shell: bash
@@ -105,101 +105,58 @@ jobs:
       - name: Version
         run: |
           VERSION="$(git describe --tags --always)"; VERSION="${VERSION#v}"
-          NUMVER="${VERSION%%[!0-9.]*}" # 윈도우 버전 정보는 숫자만 (0.2.0-beta → 0.2.0) — SignPath 도 이 값으로 확인한다
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          echo "NUMVER=$NUMVER" >> "$GITHUB_ENV"
-          ISCC="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
-          if [ ! -f "$ISCC" ]; then choco install innosetup -y --no-progress; fi
-          echo "ISCC=$ISCC" >> "$GITHUB_ENV"
-          echo "서명: $SIGN"
-      - name: Build exe and portable zip
+      - name: Build Windows exe
         env:
           GS_GOOGLE_CLIENT_ID: ${{ secrets.GS_GOOGLE_CLIENT_ID }}
           GS_GOOGLE_CLIENT_SECRET: ${{ secrets.GS_GOOGLE_CLIENT_SECRET }}
         run: scripts/build.sh windows
-
-      # ---- 서명 1: GodseonSync.exe + 제거 프로그램 (SignPath 설정이 있을 때만)
-      - name: Prepare files for signing (exe, uninstaller)
-        if: env.SIGN == 'true'
-        run: |
-          mkdir -p build/sign1 build/uninst
-          # 서명 도구 없이 SignedUninstaller=yes 로 컴파일하면 build/uninst/uninst-<버전>-<해시>.e32 를 만들고 '서명 필요' 로 멈춘다 (정상)
-          # Git Bash 는 / 로 시작하는 인자를 경로로 바꾼다 (/DAppVersion=… → C:/Program Files/Git/DAppVersion=…) → ISCC 명령만 끈다
-          MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' "$ISCC" "/DAppVersion=$VERSION" "/DAppNumVersion=$NUMVER" /DSignUninstaller packaging/windows/GodseonSync.iss > build/iscc-uninst.log 2>&1 || true
-          UNINST="$(ls build/uninst/uninst-*.e32 build/uninst/uninst-*.e64 2>/dev/null | head -1)"
-          if [ -z "$UNINST" ]; then cat build/iscc-uninst.log; echo "제거 프로그램 사본이 생기지 않았습니다" >&2; exit 1; fi
-          echo "UNINST=$UNINST" >> "$GITHUB_ENV"
-          cp build/windows-amd64/GodseonSync.exe build/sign1/GodseonSync.exe
-          cp "$UNINST" build/sign1/uninstaller.exe # SignPath 의 pe-file 은 .exe 이름으로
-      - name: Upload unsigned exe and uninstaller
-        id: unsigned1
-        if: env.SIGN == 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: unsigned-binaries
-          path: build/sign1/
-      - name: Sign exe and uninstaller (SignPath — approve the request)
-        if: env.SIGN == 'true'
-        uses: signpath/github-action-submit-signing-request@v3
-        with:
-          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
-          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'GodseonSync' }}
-          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
-          artifact-configuration-slug: binaries
-          github-artifact-id: ${{ steps.unsigned1.outputs.artifact-id }}
-          wait-for-completion: true
-          wait-for-completion-timeout-in-seconds: 3600 # 승인을 기다린다
-          output-artifact-directory: build/signed1
-          parameters: |
-            version: "${{ env.NUMVER }}"
-      - name: Use signed exe and uninstaller
-        if: env.SIGN == 'true'
-        run: |
-          cp build/signed1/GodseonSync.exe build/windows-amd64/GodseonSync.exe
-          cp build/signed1/uninstaller.exe "$UNINST"
-          scripts/build.sh windows-zip # portable zip 을 서명된 exe 로 다시
-
-      - name: Build installer (Inno Setup)
-        run: |
-          MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' "$ISCC" "/DAppVersion=$VERSION" "/DAppNumVersion=$NUMVER" ${{ env.SIGN == 'true' && '/DSignUninstaller' || '' }} packaging/windows/GodseonSync.iss
-
-      # ---- 서명 2: 설치 파일
-      - name: Prepare installer for signing
-        if: env.SIGN == 'true'
-        run: mkdir -p build/sign2 && cp "dist/GodseonSync-$VERSION-windows-setup.exe" build/sign2/setup.exe
-      - name: Upload unsigned installer
-        id: unsigned2
-        if: env.SIGN == 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: unsigned-installer
-          path: build/sign2/
-      - name: Sign installer (SignPath — approve the request)
-        if: env.SIGN == 'true'
-        uses: signpath/github-action-submit-signing-request@v3
-        with:
-          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
-          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'GodseonSync' }}
-          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
-          artifact-configuration-slug: installer
-          github-artifact-id: ${{ steps.unsigned2.outputs.artifact-id }}
-          wait-for-completion: true
-          wait-for-completion-timeout-in-seconds: 3600
-          output-artifact-directory: build/signed2
-          parameters: |
-            version: "${{ env.NUMVER }}"
-      - name: Use signed installer
-        if: env.SIGN == 'true'
-        run: cp build/signed2/setup.exe "dist/GodseonSync-$VERSION-windows-setup.exe"
-
+      - name: Pack MSIX
+        env:
+          MSSTORE_IDENTITY_NAME: ${{ vars.MSSTORE_IDENTITY_NAME || 'GodSeon.GodseonSync' }}
+          MSSTORE_PUBLISHER: ${{ vars.MSSTORE_PUBLISHER || 'CN=FDAF052C-817C-4BBA-BD93-DF5BDCD10A92' }}
+          MSSTORE_PUBLISHER_DISPLAY_NAME: ${{ vars.MSSTORE_PUBLISHER_DISPLAY_NAME || 'GodSeon' }}
+        run: scripts/pack-msix.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: release-windows
-          path: |
-            dist/*.exe
-            dist/*.zip
+          name: msix-windows
+          path: dist/*.msix
+          retention-days: 90
+          if-no-files-found: error
+      - name: Setup Microsoft Store CLI
+        if: env.MSSTORE_PUBLISH == 'true' && !contains(github.ref_name, '-')
+        uses: microsoft/microsoft-store-apppublisher@v1.4
+      - name: Publish MSIX to Microsoft Store
+        if: env.MSSTORE_PUBLISH == 'true' && !contains(github.ref_name, '-')
+        shell: pwsh
+        env:
+          MSSTORE_TENANT_ID: ${{ secrets.MSSTORE_TENANT_ID }}
+          MSSTORE_SELLER_ID: ${{ vars.MSSTORE_SELLER_ID || '97927150' }}
+          MSSTORE_CLIENT_ID: ${{ secrets.MSSTORE_CLIENT_ID }}
+          MSSTORE_CLIENT_SECRET: ${{ secrets.MSSTORE_CLIENT_SECRET }}
+          MSSTORE_PRODUCT_ID: ${{ vars.MSSTORE_PRODUCT_ID }}
+        run: |
+          $tokenResp = Invoke-RestMethod -Method Post `
+            -Uri "https://login.microsoftonline.com/$env:MSSTORE_TENANT_ID/oauth2/v2.0/token" `
+            -Body @{
+              grant_type    = 'client_credentials'
+              client_id     = $env:MSSTORE_CLIENT_ID
+              client_secret = $env:MSSTORE_CLIENT_SECRET
+              scope         = 'https://manage.devcenter.microsoft.com/.default'
+            }
+          $app = Invoke-RestMethod -Method Get `
+            -Uri "https://manage.devcenter.microsoft.com/v1.0/my/applications/$env:MSSTORE_PRODUCT_ID" `
+            -Headers @{ Authorization = "Bearer $($tokenResp.access_token)" }
+          if (-not $app.lastPublishedApplicationSubmission) {
+            Write-Host "::notice::Initial Microsoft Store submission has not been published yet. Skipping automated msstore publish; upload the msix-windows artifact manually in Partner Center."
+            exit 0
+          }
+          msstore reconfigure `
+            --tenantId "$env:MSSTORE_TENANT_ID" `
+            --sellerId "$env:MSSTORE_SELLER_ID" `
+            --clientId "$env:MSSTORE_CLIENT_ID" `
+            --clientSecret "$env:MSSTORE_CLIENT_SECRET"
+          msstore publish "dist/GodseonSync-$env:VERSION-x64.msix" --appId "$env:MSSTORE_PRODUCT_ID"
 
   linux:
     needs: test
@@ -229,10 +186,12 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: dist
-          pattern: release-* # 서명 전 파일(unsigned-*)은 올리지 않는다
+          pattern: release-* # macOS · Linux 만 GitHub Release 에 올린다 (Windows 는 Microsoft Store MSIX 로 배포)
           merge-multiple: true
       - uses: softprops/action-gh-release@v2
         with:
           files: dist/*
-          body: "[Code signing policy](https://github.com/afy0817/GodseonSync#code-signing-policy)"
+          body: |
+            Windows 버전은 **Microsoft Store (MSIX)** 로 배포합니다 (Microsoft 인증·서명 적용).
+            Windows builds are distributed via **Microsoft Store (MSIX)** (certified and signed by Microsoft).
           generate_release_notes: true
