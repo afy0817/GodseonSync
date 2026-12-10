@@ -21,13 +21,27 @@ var (
 	mu      sync.Mutex
 	current webview2.WebView
 
+	kernel32                    = windows.NewLazySystemDLL("kernel32.dll")
+	getModuleHandleW            = kernel32.NewProc("GetModuleHandleW")
 	user32                      = windows.NewLazySystemDLL("user32.dll")
 	setDpiAwarenessCtx          = user32.NewProc("SetProcessDpiAwarenessContext")
 	getDpiForSystem             = user32.NewProc("GetDpiForSystem")
+	getSystemMetrics            = user32.NewProc("GetSystemMetrics")
+	loadImageW                  = user32.NewProc("LoadImageW")
+	sendMessageW                = user32.NewProc("SendMessageW")
 	showWindow                  = user32.NewProc("ShowWindow")
 	setForegroundWindow         = user32.NewProc("SetForegroundWindow")
 	perMonitorAwareV2           = ^uintptr(3) // DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 (-4)
 	swRestore           uintptr = 9
+	wmSetIcon           uintptr = 0x0080
+	iconSmall           uintptr = 0
+	iconBig             uintptr = 1
+	imageIcon           uintptr = 1
+	lrShared            uintptr = 0x8000
+	smCxIcon            uintptr = 11
+	smCyIcon            uintptr = 12
+	smCxSmIcon          uintptr = 49
+	smCySmIcon          uintptr = 50
 )
 
 // Supported 는 전용 창을 쓸 수 있는지 알려 준다 (WebView2 가 없으면 Run 이 실패하고 브라우저로 연다).
@@ -63,7 +77,9 @@ func Run(url string) error {
 	current = wv
 	mu.Unlock()
 	// 백그라운드 에이전트가 띄운 프로세스라 그냥 두면 다른 창 뒤에 뜬다. 연 쪽(알림·트레이)이 AllowSetForegroundWindow 로 넘긴 권한으로 앞으로 나온다.
-	setForegroundWindow.Call(uintptr(wv.Window()))
+	hwnd := uintptr(wv.Window())
+	applyWindowIcons(hwnd, 2)
+	setForegroundWindow.Call(hwnd)
 	bindPickFolder(wv)
 	wv.Navigate(url)
 	wv.Run()
@@ -122,5 +138,22 @@ func Close() {
 	mu.Unlock()
 	if wv != nil {
 		wv.Dispatch(wv.Terminate)
+	}
+}
+
+func applyWindowIcons(hwnd, iconID uintptr) {
+	hinst, _, _ := getModuleHandleW.Call(0)
+	if hinst == 0 {
+		return
+	}
+	bigW, _, _ := getSystemMetrics.Call(smCxIcon)
+	bigH, _, _ := getSystemMetrics.Call(smCyIcon)
+	if h, _, _ := loadImageW.Call(hinst, iconID, imageIcon, bigW, bigH, lrShared); h != 0 {
+		sendMessageW.Call(hwnd, wmSetIcon, iconBig, h)
+	}
+	smW, _, _ := getSystemMetrics.Call(smCxSmIcon)
+	smH, _, _ := getSystemMetrics.Call(smCySmIcon)
+	if h, _, _ := loadImageW.Call(hinst, iconID, imageIcon, smW, smH, lrShared); h != 0 {
+		sendMessageW.Call(hwnd, wmSetIcon, iconSmall, h)
 	}
 }

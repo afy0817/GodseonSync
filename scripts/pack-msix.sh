@@ -56,10 +56,24 @@ if [ -z "$MAKEAPPX" ] || [ ! -f "$MAKEAPPX" ]; then
   echo "makeappx.exe not found under Windows Kits 10" >&2
   exit 1
 fi
+MAKEPRI="${MAKEPRI:-$(dirname "$MAKEAPPX")/makepri.exe}"
+if [ ! -f "$MAKEPRI" ]; then
+  echo "makepri.exe not found next to makeappx.exe: $MAKEPRI" >&2
+  exit 1
+fi
 
 mkdir -p "$ROOT_DIR/dist"
 OUT_MSIX="$ROOT_DIR/dist/GodseonSync-${RAW_VER}-x64.msix"
 STAGE_WIN="$(cygpath -w "$STAGE_DIR")"
 OUT_WIN="$(cygpath -w "$OUT_MSIX")"
+PRI_CFG="$ROOT_DIR/build/priconfig.xml"
+PRI_CFG_WIN="$(cygpath -w "$PRI_CFG")"
+
+# targetsize · altform-unplated / altform-lightunplated 타일 한정자를 resources.pri 로 인덱싱해
+# Windows 11 작업표시줄·시작 메뉴에 시스템 강조색 사각형 플레이트가 깔리지 않게 한다.
+MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' "$MAKEPRI" createconfig /cf "$PRI_CFG_WIN" /dq ko-KR /o
+MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' "$MAKEPRI" new /pr "$STAGE_WIN" /cf "$PRI_CFG_WIN" /mn "$STAGE_WIN\\AppxManifest.xml" /of "$STAGE_WIN\\resources.pri" /o
+rm -f "$PRI_CFG"
+
 MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' "$MAKEAPPX" pack /v /o /d "$STAGE_WIN" /p "$OUT_WIN"
 echo "Packed MSIX: $OUT_MSIX"

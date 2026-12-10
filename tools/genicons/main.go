@@ -17,7 +17,17 @@ import (
 
 func main() {
 	out := flag.String("out", "build/icons", "출력 폴더")
+	msix := flag.String("msix", "", "MSIX unplated 타일 출력 폴더 (비우면 생략)")
 	flag.Parse()
+	if *msix != "" {
+		must(os.MkdirAll(*msix, 0o755))
+		for _, s := range []int{16, 24, 32, 48, 256} {
+			b := icon.PNG(icon.Render(s, icon.AppStyle(0.02)))
+			write(filepath.Join(*msix, fmt.Sprintf("Square44x44Logo.targetsize-%d_altform-unplated.png", s)), b)
+			write(filepath.Join(*msix, fmt.Sprintf("Square44x44Logo.targetsize-%d_altform-lightunplated.png", s)), b)
+		}
+		return
+	}
 	set := filepath.Join(*out, "AppIcon.iconset")
 	must(os.MkdirAll(set, 0o755))
 	// 맥 아이콘은 가장자리 여백을 둔다 (macOS 아이콘 격자: 1024 중 824)
