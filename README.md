@@ -19,23 +19,23 @@
 
 ## 설치
 
-[Releases](https://github.com/afy0817/GodseonSync/releases) 에서 내려받습니다.
+[Releases](https://github.com/afy0817/GodseonSync/releases) 또는 [Microsoft Store](https://apps.microsoft.com/detail/9N873X0Z8Q9X) 에서 설치합니다.
 
 | OS | 파일 | 설치 |
 |---|---|---|
-| macOS 13 이상 (Intel·Apple Silicon) | `GodseonSync-<버전>-mac.dmg` | 열어서 GodseonSync 를 **응용 프로그램** 폴더로 끌어 놓습니다 |
-| Windows 10/11 (64비트) | **Microsoft Store** (MSIX) | Microsoft Store 에서 설치합니다 (Microsoft 인증·서명 및 자동 업데이트 적용, `StartupTask` 자동 실행 지원) |
+| macOS 13 이상 (Intel·Apple Silicon) | `GodseonSync-<버전>-mac.dmg` | 열어서 `Godseon Sync.app` 을 **응용 프로그램** 폴더로 끌어 놓습니다 |
+| Windows 10/11 (64비트) | [Microsoft Store](https://apps.microsoft.com/detail/9N873X0Z8Q9X) (MSIX) | Microsoft Store 에서 설치합니다 (Microsoft 인증·서명 및 자동 업데이트 적용, `StartupTask` 자동 실행 지원) |
 | Linux (amd64·arm64) | `GodseonSync-<버전>-linux-<아키텍처>.tar.gz` | 풀고 `./godseonsync` 를 실행합니다 |
 
 ### 처음 실행할 때 경고가 뜨면
 
-개인 프로젝트라 애플·마이크로소프트 개발자 인증서로 서명하지 않았습니다. 처음 한 번만 아래처럼 허용하면 됩니다.
+개인 프로젝트라 애플 개발자 인증서로 서명하지 않았습니다. macOS 에서 처음 한 번만 아래처럼 허용하면 됩니다.
 
 - **맥**: "확인되지 않은 개발자" 창이 뜨면 닫고, **시스템 설정 › 개인정보 보호 및 보안** 아래쪽의
-  "GodseonSync 이(가) 차단되었습니다" 옆 **그래도 열기**를 누릅니다.
-  - 동기화할 폴더가 문서·데스크탑 등에 있으면 "GodseonSync 가 ○○ 폴더에 접근하려고 함" 창에서 **허용**을 누릅니다.
-  - "GodseonSync 에서 알림을 보내려고 합니다" 가 뜨면 **허용**을 누릅니다 (동기화 실패·결정 필요를 알려 줍니다).
-- **윈도우**: Microsoft Store(MSIX) 로 배포되어 Microsoft 인증·서명이 적용됩니다 (SmartScreen · 스마트 앱 컨트롤 통과).
+  "Godseon Sync 이(가) 차단되었습니다" 옆 **그래도 열기**를 누릅니다.
+  - 동기화할 폴더가 문서·데스크탑 등에 있으면 "Godseon Sync 가 ○○ 폴더에 접근하려고 함" 창에서 **허용**을 누릅니다.
+  - "Godseon Sync 에서 알림을 보내려고 합니다" 가 뜨면 **허용**을 누릅니다 (동기화 실패·결정 필요를 알려 줍니다).
+- **윈도우**: [Microsoft Store](https://apps.microsoft.com/detail/9N873X0Z8Q9X) (MSIX) 로 배포되어 Microsoft 인증·서명이 적용됩니다 (SmartScreen · 스마트 앱 컨트롤 통과).
   설정 창은 Microsoft Edge WebView2 를 씁니다 (Windows 10/11 에 기본으로 들어 있음). 없으면 기본 브라우저로 열립니다.
 
 ## 처음 설정
@@ -112,12 +112,13 @@ GodseonSync 를 실행하면 설정 창이 열립니다.
   다시 시도하는 동안 같은 오류가 이어지면 OS 알림은 처음 한 번만 보냅니다 (알림 센터에는 횟수로 남습니다).
   맥에서 알림이 안 뜨면 **시스템 설정 › 알림 › GodseonSync** 에서 **알림 허용**을 켭니다.
 - **언어**: **설정 › 일반 › 언어**에서 **한국어 / English** 를 고릅니다. 처음에는 시스템 언어를 따릅니다.
-- **앱 업데이트**: **설정 › 일반 › 앱 업데이트**. GodseonSync 가 켜질 때 GitHub 릴리스에 새 버전이 있는지 한 번 묻습니다
+- **앱 업데이트** (macOS · Linux): **설정 › 일반 › 앱 업데이트**. 앱이 켜질 때 GitHub 릴리스에 새 버전이 있는지 한 번 묻습니다
   (**켤 때 새 버전 확인**, 기본 켜짐 — **지금 확인**을 누르면 바로 묻습니다). 새 버전이 있으면 상단 버전과 왼쪽 메뉴 **설정** 옆의 점,
   설정 창 오른쪽 아래 알림, 알림 센터·OS 알림, 트레이 메뉴의 **새 버전 … 받기…** 로 알려 줍니다.
-  - **받기**는 이 PC 에 맞는 파일(맥 dmg, 윈도우 설치 파일 — 포터블판은 zip, 리눅스 tar.gz)을 기본 브라우저로 엽니다. 설치는 직접 하고,
-    설정·동기화 폴더는 그대로 남습니다 (맥은 트레이 메뉴의 **GodseonSync 종료**로 끈 뒤 앱을 바꿉니다).
+  - **받기**는 이 PC 에 맞는 파일(맥 dmg, 리눅스 tar.gz)을 기본 브라우저로 엽니다. 설치는 직접 하고,
+    설정·동기화 폴더는 그대로 남습니다 (맥은 트레이 메뉴의 **Godseon Sync 종료**로 끈 뒤 앱을 바꿉니다).
   - **이 버전 건너뛰기**를 누르면 그 버전은 알리지 않고, 더 새 버전이 나오면 다시 알립니다. 오른쪽 아래 알림의 **닫기**는 이번 실행 동안만 숨깁니다.
+  - Windows(Microsoft Store)에서는 스토어가 업데이트를 자동 관리하므로 앱 내 업데이트 확인과 알림이 숨겨집니다.
 - 설정 창은 마지막으로 받아 둔 설정으로 바로 열리고, 최신 설정은 뒤에서 받습니다. 화면 제목 오른쪽에 '설정: 3분 전 받음' 처럼 보이고,
   **설정 동기화**를 누르면 바로 다시 받습니다. 저장소에 연결할 수 없을 때도 마지막으로 받은 설정을 보여 줍니다.
 
@@ -129,7 +130,7 @@ GodseonSync 를 실행하면 설정 창이 열립니다.
 | 설정 열기… | 설정 창을 엽니다 (윈도우는 아이콘을 눌러도 열림) |
 | 지금 동기화 | 모든 폴더를 바로 동기화합니다 |
 | 자동 동기화 일시 정지 | 주기 동기화를 멈춥니다 (지금 동기화는 됨) |
-| GodseonSync 종료 | 백그라운드 동기화까지 끝냅니다 |
+| Godseon Sync 종료 | 백그라운드 동기화까지 끝냅니다 |
 
 설정 창을 닫아도 백그라운드 동기화는 계속됩니다.
 
@@ -202,23 +203,21 @@ GodseonSync autostart on|off   로그인할 때 자동 실행 켜기/끄기
 GodseonSync quit               실행 중인 GodseonSync 끝내기
 ```
 
-맥에서는 `/Applications/GodseonSync.app/Contents/MacOS/GodseonSync`, 윈도우에서는 설치 폴더의 `GodseonSync.exe` 입니다.
+맥에서는 `/Applications/Godseon Sync.app/Contents/MacOS/GodseonSync`, 윈도우에서는 앱 실행 파일 `GodseonSync.exe` 입니다.
 
 ## 데이터 위치
 
 PC 마다 아래 폴더에 이 PC 의 설정, 동기화 기록, 로그, 로그인 정보가 있습니다. 저장소에는 올라가지 않습니다.
 
 - 맥: `~/Library/Application Support/GodseonSync`
-- 윈도우: `%LOCALAPPDATA%\GodseonSync` (OS 알림에 쓰는 아이콘 `notify-icon.png` 도 여기에 있습니다)
-  - 레지스트리: OS 알림에 보일 이름·아이콘 `HKCU\Software\Classes\AppUserModelId\GodseonSync`,
-    알림을 누르면 설정 창을 여는 주소 `HKCU\Software\Classes\godseonsync`. 설치판은 제거 프로그램이 지웁니다.
+- 윈도우: `%LOCALAPPDATA%\GodseonSync` (MSIX 패키지의 OS 알림·`godseonsync:` 주소는 패키지 매니페스트로 관리됩니다)
 - 리눅스: `~/.local/state/godseonsync`
 
 **완전히 지우기**
 
-1. 트레이 메뉴 › **GodseonSync 종료**
-2. 로그인 자동 실행 끄기: 설정 › 일반, 또는 `GodseonSync autostart off` (윈도우 설치판은 제거 프로그램이 해 줍니다)
-3. 앱을 지우고, 위의 데이터 폴더를 지웁니다. 윈도우 포터블판은 위 레지스트리 두 키도 지웁니다 (설치판은 제거 프로그램이 지움).
+1. 트레이 메뉴 › **Godseon Sync 종료**
+2. 로그인 자동 실행 끄기: 설정 › 일반, 또는 `GodseonSync autostart off` (윈도우 Microsoft Store 앱은 제거 시 자동 정리됩니다)
+3. 앱을 지우고(윈도우는 **설정 › 앱 › 설치된 앱**에서 제거), 위의 데이터 폴더를 지웁니다.
 4. 모든 PC 에서 그만 쓸 때만 저장소의 `GodseonSync/setting.json`, `GodseonSync/.status` 를 지웁니다.
 
 동기화한 파일은 PC·저장소 어디에서도 지워지지 않습니다.
@@ -226,8 +225,8 @@ PC 마다 아래 폴더에 이 PC 의 설정, 동기화 기록, 로그, 로그�
 ## 개인정보
 
 GodseonSync 는 파일을 사용자의 PC 와 사용자 본인의 저장소(구글 드라이브·SFTP 서버) 사이에서만 옮기고, 개발자나 다른 서버로 보내지 않습니다.
-켤 때 GitHub(`api.github.com`)에 최신 릴리스 정보를 한 번 묻는 업데이트 확인이 있고 (**지금 확인**을 누를 때도), 이 요청에는 앱 버전·파일·사용 정보를 넣지 않습니다.
-설정 › 일반 › 앱 업데이트의 **켤 때 새 버전 확인**으로 끌 수 있습니다.
+macOS · Linux 에서는 켤 때 GitHub(`api.github.com`)에 최신 릴리스 정보를 한 번 묻는 업데이트 확인이 있고 (**지금 확인**을 누를 때도), 이 요청에는 앱 버전·파일·사용 정보를 넣지 않습니다.
+설정 › 일반 › 앱 업데이트의 **켤 때 새 버전 확인**으로 끌 수 있으며, Windows Microsoft Store(MSIX) 버전은 업데이트를 스토어가 관리하므로 GitHub 에 접속하지 않습니다.
 자세한 내용은 [개인정보처리방침](PRIVACY.md) 에 있습니다.
 
 ## Windows 배포 (Microsoft Store · MSIX)
@@ -260,6 +259,6 @@ GodseonSync keeps folders on multiple PCs in two-way sync through Google Drive o
   A new version shows a dot next to the version and Settings, a notice in the settings window, the notification center, a system notification
   and **Download new version …** in the tray menu. Download opens this PC's file in your browser; you install it yourself. Skip this version hides it until a newer one.
 
-Download macOS and Linux builds from [Releases](https://github.com/afy0817/GodseonSync/releases); on Windows, install from the **Microsoft Store (MSIX)** (certified and signed by Microsoft, allowed by Smart App Control, with Store-managed updates so the in-app GitHub update check is hidden). On macOS, open **System Settings › Privacy & Security** and click **Open Anyway** on first launch.
+Download macOS and Linux builds from [Releases](https://github.com/afy0817/GodseonSync/releases); on Windows, install from the [Microsoft Store](https://apps.microsoft.com/detail/9N873X0Z8Q9X) (MSIX — certified and signed by Microsoft, allowed by Smart App Control, with Store-managed updates so the in-app GitHub update check is hidden). On macOS, open **System Settings › Privacy & Security** and click **Open Anyway** on first launch.
 Files move only between your PCs and your own storage. On macOS and Linux, the only other request is the update check to GitHub (`api.github.com`) at start,
 which carries no app version, file or usage information and can be turned off — see the [privacy policy](PRIVACY.md).

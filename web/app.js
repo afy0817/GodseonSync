@@ -568,7 +568,7 @@ const updateHelp = () => t('받기는 이 PC 에 맞는 파일을 기본 브라�
 // 설정 › 일반 › 앱 업데이트 칸 (글은 서버가 이 PC 언어로 만든다)
 function updateCardHtml() {
   const u = S.update;
-  if (!u) return '<section class="section" id="update-card"></section>';
+  if (!u) return '<section class="section" id="update-card" hidden></section>';
   const l = u.line;
   const r = l.release;
   return `

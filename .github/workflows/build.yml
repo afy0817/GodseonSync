@@ -192,6 +192,6 @@ jobs:
         with:
           files: dist/*
           body: |
-            Windows 버전은 **Microsoft Store (MSIX)** 로 배포합니다 (Microsoft 인증·서명 적용).
-            Windows builds are distributed via **Microsoft Store (MSIX)** (certified and signed by Microsoft).
+            Windows 버전은 [Microsoft Store](https://apps.microsoft.com/detail/9N873X0Z8Q9X) (MSIX) 로 배포합니다 (Microsoft 인증·서명 적용).
+            Windows builds are distributed via [Microsoft Store](https://apps.microsoft.com/detail/9N873X0Z8Q9X) (MSIX, certified and signed by Microsoft).
           generate_release_notes: true
