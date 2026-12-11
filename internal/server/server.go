@@ -207,6 +207,7 @@ var routes = map[string]handler{
 	"POST /api/update/skip":    (*Server).updateSkip,
 	"POST /api/update/open":    (*Server).updateOpen,
 	"POST /api/update/dismiss": (*Server).updateDismiss,
+	"POST /api/about/open":     (*Server).aboutOpen,
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -1225,4 +1226,31 @@ func (s *Server) updateOpen(r *http.Request) (any, error) {
 func (s *Server) updateDismiss(r *http.Request) (any, error) {
 	s.Update.DismissNotice()
 	return s.updateView(store.LoadSettings()), nil
+}
+
+// ------------------------------------------------------------ 앱 정보
+
+var (
+	openBrowser = platform.OpenBrowser
+	aboutLinks  = map[string]string{
+		"repo":     "https://github.com/afy0817/GodseonSync",
+		"releases": "https://github.com/afy0817/GodseonSync/releases",
+		"issues":   "https://github.com/afy0817/GodseonSync/issues",
+		"privacy":  "https://github.com/afy0817/GodseonSync/blob/main/PRIVACY.md",
+	}
+)
+
+// aboutOpen 은 앱 정보 화면의 외부 링크를 기본 브라우저로 연다.
+func (s *Server) aboutOpen(r *http.Request) (any, error) {
+	var body struct {
+		What string `json:"what"`
+	}
+	if err := decode(r, &body); err != nil {
+		return nil, err
+	}
+	u, ok := aboutLinks[body.What]
+	if !ok {
+		return nil, fail(http.StatusBadRequest, "요청 형식이 올바르지 않습니다: %v", body.What)
+	}
+	return map[string]bool{"ok": true}, openBrowser(u)
 }

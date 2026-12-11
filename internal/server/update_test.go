@@ -1,6 +1,7 @@
 package server
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -85,5 +86,51 @@ func TestUpdateAPI(t *testing.T) {
 	}
 	if _, out := call(t, s, "GET", "/api/update", nil); out["dev"] != true || out["pending"] != nil {
 		t.Fatalf("개발 빌드: %v", out)
+	}
+}
+
+// 앱 정보 외부 링크 열기 API: 허용된 4개 GitHub 링크만 기본 브라우저로 열고, 그 외 값은 거절한다.
+func TestAboutOpenAPI(t *testing.T) {
+	home(t, "nodrive")
+	s := newServer()
+	orig := openBrowser
+	t.Cleanup(func() { openBrowser = orig })
+
+	var opened []string
+	openBrowser = func(u string) error {
+		opened = append(opened, u)
+		return nil
+	}
+
+	want := map[string]string{
+		"repo":     "https://github.com/afy0817/GodseonSync",
+		"releases": "https://github.com/afy0817/GodseonSync/releases",
+		"issues":   "https://github.com/afy0817/GodseonSync/issues",
+		"privacy":  "https://github.com/afy0817/GodseonSync/blob/main/PRIVACY.md",
+	}
+	for _, k := range []string{"repo", "releases", "issues", "privacy"} {
+		code, out := call(t, s, "POST", "/api/about/open", map[string]any{"what": k})
+		if code != http.StatusOK || out["ok"] != true {
+			t.Fatalf("%s 열기 실패: %d %v", k, code, out)
+		}
+		if got := opened[len(opened)-1]; got != want[k] {
+			t.Fatalf("%s 주소: %q != %q", k, got, want[k])
+		}
+	}
+
+	before := len(opened)
+	for _, bad := range []string{"", "https://example.com", "download"} {
+		code, out := call(t, s, "POST", "/api/about/open", map[string]any{"what": bad})
+		if code != http.StatusBadRequest || out["error"] == nil {
+			t.Fatalf("모르는 링크 %q 는 거절해야 함: %d %v", bad, code, out)
+		}
+	}
+	if len(opened) != before {
+		t.Fatalf("잘못된 요청으로 브라우저를 열면 안 됨: %v", opened)
+	}
+
+	openBrowser = func(u string) error { return errors.New("browser failed") }
+	if code, out := call(t, s, "POST", "/api/about/open", map[string]any{"what": "repo"}); code != http.StatusBadRequest || out["error"] != "browser failed" {
+		t.Fatalf("브라우저 열기 실패 전파: %d %v", code, out)
 	}
 }
